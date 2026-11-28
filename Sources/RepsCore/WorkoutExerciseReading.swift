@@ -1,7 +1,10 @@
 import Foundation
 
 extension WorkoutExercise {
-  static func read(_ row: SQLRow, database: SQLiteDatabase) throws -> WorkoutExercise {
+  static func read(
+    _ row: SQLRow, database: SQLiteDatabase,
+    bodyWeightFor: ((TrainingExercise) throws -> Int?)? = nil
+  ) throws -> WorkoutExercise {
     let id = try row.text("id")
     guard let tracking = TrackingMode(rawValue: try row.text("tracking")) else {
       throw TrainingError.storage
@@ -24,18 +27,26 @@ extension WorkoutExercise {
     {
       definition.variant = try JSONDecoder().decode(ExerciseVariant.self, from: Data(value.utf8))
     }
-    let sets = try database.query(
+    let setRows = try database.query(
       "SELECT * FROM workout_sets WHERE exercise_id=? ORDER BY number", [.text(id)]
-    ).map { row in
-      WorkoutSet(
+    )
+    let projectedBodyWeight = setRows.isEmpty ? nil : try bodyWeightFor?(definition)
+    let sets = try setRows.map { row in
+      let bodyWeight: Int? =
+        if bodyWeightFor != nil {
+          projectedBodyWeight
+        } else if row.values["body_weight_load_grams"] != nil {
+          try row.optionalInteger("body_weight_load_grams")
+        } else {
+          nil
+        }
+      return WorkoutSet(
         id: try row.text("id"), number: try row.integer("number"),
         repetitions: try row.optionalInteger("repetitions"),
         durationMS: try row.optionalInteger("duration_ms"),
         weightGrams: try row.integer("weight_grams"), completedAt: try row.integer("completed_at"),
         components: try WeightInventory.decode(row.optionalText("load_components")),
-        bodyWeightLoadGrams: try row.values["body_weight_load_grams"].map { _ in
-          try row.optionalInteger("body_weight_load_grams")
-        } ?? nil)
+        bodyWeightLoadGrams: bodyWeight)
     }
     var exercise = WorkoutExercise(
       id: id, definition: definition, sets: sets,

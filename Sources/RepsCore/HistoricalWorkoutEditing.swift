@@ -160,13 +160,11 @@ extension RepsRepository {
               try decision.optionalText("goal_payload").map(SQLValue.text) ?? .null,
             ])
         }
+        let bodyWeight = try bodyWeightLoad(
+          percentage: currentBodyWeightPercentage(for: definition), on: dayKey)
         for (index, set) in entry.sets.enumerated() {
           let previous = prior?.sets.first { $0.id == set.sourceID }
           let components = previous?.weightGrams == set.weightGrams ? previous?.components : nil
-          let bodyWeight =
-            try previous == nil
-            ? bodyWeightLoad(percentage: definition.bodyWeightPercentage, on: dayKey)
-            : previous?.bodyWeightLoadGrams
           try validateTotalLoad(added: set.weightGrams, bodyWeight: bodyWeight)
           try database.execute(
             "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?,?)",

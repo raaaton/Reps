@@ -14,12 +14,49 @@ extension RepsRepository {
   func bodyWeightLoad(percentage: Int?, on dayKey: String) throws -> Int? {
     guard let percentage, percentage > 0,
       let row = try database.query(
-        "SELECT grams FROM body_weight_measurements WHERE day_key<=? ORDER BY day_key DESC LIMIT 1",
-        [.text(dayKey)]
+        """
+        WITH nearest_before AS (
+          SELECT day_key, grams FROM body_weight_measurements
+          WHERE day_key <= ? ORDER BY day_key DESC LIMIT 1
+        ), nearest_after AS (
+          SELECT day_key, grams FROM body_weight_measurements
+          WHERE day_key > ? ORDER BY day_key LIMIT 1
+        ), candidates AS (
+          SELECT * FROM nearest_before
+          UNION ALL
+          SELECT * FROM nearest_after
+        )
+        SELECT grams FROM candidates ORDER BY abs(julianday(day_key) - julianday(?)), day_key LIMIT 1
+        """, [.text(dayKey), .text(dayKey), .text(dayKey)]
       ).first
     else { return nil }
     let grams = try row.integer("grams")
     return grams / 100 * percentage + (grams % 100 * percentage + 50) / 100
+  }
+
+  func currentBodyWeightPercentage(for definition: TrainingExercise) throws -> Int? {
+    let parentID = definition.parentExerciseID
+    guard
+      let row = try database.query(
+        """
+        WITH parent(id) AS (
+          SELECT COALESCE((SELECT exercise_id FROM exercise_identity_aliases WHERE source_id=?), ?)
+        )
+        SELECT e.id AS active_id, e.body_weight_percentage, a.payload AS archived
+        FROM parent
+        LEFT JOIN exercises e ON e.id=parent.id
+        LEFT JOIN archived_exercises a ON a.id=parent.id
+        """, [.text(parentID), .text(parentID)]
+      ).first
+    else { throw TrainingError.storage }
+    if try row.optionalText("active_id") != nil {
+      return try row.optionalInteger("body_weight_percentage")
+    }
+    if let payload = try row.optionalText("archived") {
+      return try JSONDecoder().decode(TrainingExercise.self, from: Data(payload.utf8))
+        .bodyWeightPercentage
+    }
+    return definition.bodyWeightPercentage
   }
 
   func validateTotalLoad(added: Int, bodyWeight: Int?) throws {

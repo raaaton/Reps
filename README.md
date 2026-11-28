@@ -1,8 +1,16 @@
+## Body weight in workout history — 1.5.13 (135)
+
+Reps applies the current exercise percentage to past and new performances using
+the weigh-in closest to the workout date. When two weigh-ins are equally close,
+the earlier measurement wins. Changing the percentage or the weigh-ins updates
+history and charts. The original set results and added weights stay recorded.
+[Implementation and verification](docs/exec-plans/2026-11-28-nearest-body-weight-history.md)
+
 ## Workout load, photo stencils and reminders — 1.5.12 (134)
 
-Set **Body Weight %** in an exercise's settings. Each new set captures the
-configured share of the latest weigh-in on or before its date. History and
-charts show total load, while goals and backpack composition use added weight.
+This version introduced **Body Weight %** in the exercise settings and showed
+total load in History and charts. Goals and backpack composition use added
+weight.
 
 **Take Photo** can use any photo in the private vault as a stencil. The default
 uses the latest photo matching the selected pose, and **None** turns it off.

@@ -155,7 +155,7 @@ struct ExerciseEditor: View {
         }
       } footer: {
         Text(
-          "The latest weigh-in contributes this percentage to total load. Applies to all progressions of this exercise."
+          "Uses the weigh-in closest to each workout date. Applies to existing history and all progressions."
         )
       }
       if !isNew {

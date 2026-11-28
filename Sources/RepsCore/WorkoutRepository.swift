@@ -285,8 +285,7 @@ extension RepsRepository {
     }
     let added = exercise.setWeightGrams ?? weightGrams
     let bodyWeight = try bodyWeightLoad(
-      percentage: exercise.definition.bodyWeightPercentage,
-      on: WorkoutClock.dayKey(completedAt))
+      percentage: currentBodyWeightPercentage(for: exercise.definition), on: workout.dayKey)
     try validateTotalLoad(added: added, bodyWeight: bodyWeight)
     try database.execute(
       "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?,?)",
@@ -455,23 +454,41 @@ extension RepsRepository {
     guard let row = try database.query("SELECT * FROM workouts WHERE id=?", [.text(id)]).first,
       let status = WorkoutStatus(rawValue: try row.text("status"))
     else { throw TrainingError.storage }
+    let dayKey = try row.text("day_key")
     let exercises = try database.query(
       "SELECT * FROM workout_exercises WHERE workout_id=? ORDER BY position", [.text(id)]
-    ).map(readExercise)
+    ).map { try readExercise($0, dayKey: dayKey) }
     let rest = try database.query(
       "SELECT * FROM workout_rests WHERE workout_id=? AND status IN ('running','paused')",
       [.text(id)]
     ).first.map(readRest)
     return WorkoutSession(
       id: id, scheduleID: try row.text("schedule_id"), name: try row.text("name"),
-      dayKey: try row.text("day_key"), startedAt: try row.integer("started_at"),
+      dayKey: dayKey, startedAt: try row.integer("started_at"),
       endedAt: try row.optionalInteger("ended_at"), status: status,
       restSeconds: try row.integer("rest_seconds"), exercises: exercises, rest: rest,
       support: try readSupport(workoutID: id), skills: try readWorkoutSkills(id: id))
   }
 
   func readExercise(_ row: SQLRow) throws -> WorkoutExercise {
-    try WorkoutExercise.read(row, database: database)
+    try readExercise(row, dayKey: nil)
+  }
+
+  private func readExercise(_ row: SQLRow, dayKey: String?) throws -> WorkoutExercise {
+    try WorkoutExercise.read(row, database: database) { [self] definition in
+      guard let percentage = try currentBodyWeightPercentage(for: definition), percentage > 0
+      else { return nil }
+      if let dayKey { return try bodyWeightLoad(percentage: percentage, on: dayKey) }
+      if row.values["day_key"] != nil {
+        return try bodyWeightLoad(percentage: percentage, on: row.text("day_key"))
+      }
+      guard
+        let workout = try database.query(
+          "SELECT day_key FROM workouts WHERE id=?", [.text(row.text("workout_id"))]
+        ).first
+      else { throw TrainingError.storage }
+      return try bodyWeightLoad(percentage: percentage, on: workout.text("day_key"))
+    }
   }
 
   private func readRest(_ row: SQLRow) throws -> WorkoutRest {
