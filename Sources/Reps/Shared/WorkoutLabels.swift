@@ -71,11 +71,15 @@ enum WorkoutLabels {
     return "\(whole)\(Locale.current.decimalSeparator ?? ",")\(fraction)"
   }
 
+  static func displayedLoad(_ grams: Int) -> String {
+    (Decimal(grams) / 1000).formatted(.number.precision(.fractionLength(1)))
+  }
+
   static func performance(_ set: WorkoutSet) -> String {
     let result = set.repetitions.map { "\($0) reps" } ?? "\(time(set.durationMS ?? 0))"
     let grams = set.totalWeightGrams ?? set.weightGrams
     let unit = (set.bodyWeightLoadGrams ?? 0) > 0 ? "kg total" : "kg"
-    return "\(result) · \(weight(grams)) \(unit)"
+    return "\(result) · \(displayedLoad(grams)) \(unit)"
   }
 
   static func feeling(_ tenths: Int) -> String {

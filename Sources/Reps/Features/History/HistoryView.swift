@@ -251,7 +251,7 @@ struct WorkoutSummaryList: View {
   @ViewBuilder
   private func bodyWeightRow(_ set: WorkoutSet) -> some View {
     if let grams = set.bodyWeightLoadGrams, grams > 0 {
-      LabeledContent("Body Weight Contribution", value: "\(WorkoutLabels.weight(grams)) kg")
+      LabeledContent("Body Weight Contribution", value: "\(WorkoutLabels.displayedLoad(grams)) kg")
         .font(.caption).foregroundStyle(.secondary)
     }
   }

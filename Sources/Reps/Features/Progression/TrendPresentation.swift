@@ -20,14 +20,15 @@ enum TrendPresentation {
   }
   static func value(_ total: Int, metric: SessionTrendMetric) -> String {
     switch metric {
-    case .volume: "\(WorkoutLabels.weight(total)) kg"
+    case .volume: "\(WorkoutLabels.displayedLoad(total)) kg"
     case .repetitions: "\(total) reps"
     case .duration: "\(WorkoutLabels.seconds(total)) s"
-    case .load: "\(WorkoutLabels.weight(total)) kg"
+    case .load: "\(WorkoutLabels.displayedLoad(total)) kg"
     }
   }
   static func chartValue(_ value: Double, metric: SessionTrendMetric) -> String {
-    let formatted = value.formatted(.number.precision(.fractionLength(0...2)))
+    let formatted = value.formatted(
+      .number.precision(.fractionLength(metric == .load || metric == .volume ? 1...1 : 0...2)))
     let unit = metric == .repetitions ? "reps" : metric == .duration ? "s" : "kg"
     return "\(formatted) \(unit)\(metric == .load ? "" : " per set")"
   }
