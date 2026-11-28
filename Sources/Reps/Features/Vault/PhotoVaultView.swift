@@ -270,6 +270,8 @@ struct VaultImportView: View {
   let route: VaultImportRoute
   @State private var day = Date()
   @State private var pose = VaultPhotoPose.frontRelaxed
+  @State private var initializedPose = false
+  @State private var stencil = VaultPhotoCapturePlan.Stencil.latestMatchingPose
   @State private var item: PhotosPickerItem?
   @State private var cameraRoute: VaultCameraRoute?
   @State private var cameraError: String?
@@ -282,6 +284,13 @@ struct VaultImportView: View {
               "Progress Date", selection: $day, in: ...Date(), displayedComponents: .date)
             Picker("Pose", selection: $pose) {
               ForEach(VaultPhotoPose.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            if route.camera {
+              NavigationLink {
+                VaultStencilPicker(session: route.session, selection: $stencil)
+              } label: {
+                LabeledContent("Stencil", value: stencilDescription)
+              }
             }
             Section {
               if route.camera {
@@ -330,16 +339,33 @@ struct VaultImportView: View {
         self.item = nil
         if vault.allows(route.session), vault.error == nil { dismiss() }
       }
-      .onAppear { selectMissingPose() }
+      .onAppear {
+        guard !initializedPose else { return }
+        selectMissingPose()
+        initializedPose = true
+      }
       .onChange(of: day) { _, _ in selectMissingPose() }
       .onChange(of: vault.gate.phase) { _, phase in
         if phase != .unlocked {
           cameraRoute = nil
+          stencil = .latestMatchingPose
           item = nil
           dismiss()
         }
       }
     }.interactiveDismissDisabled(vault.busy)
+  }
+  private var stencilDescription: String {
+    switch stencil {
+    case .latestMatchingPose: "Latest Matching Pose"
+    case .none: "None"
+    case .photo(let id):
+      if let photo = vault.photos.first(where: { $0.id == id }) {
+        "\(photo.metadata.pose?.label ?? "Unassigned Pose") · \(WorkoutLabels.day(photo.metadata.dayKey))"
+      } else {
+        "None"
+      }
+    }
   }
   private func selectMissingPose() {
     let dayKey = WorkoutClock.dayKey(Int(day.timeIntervalSince1970 * 1000))
@@ -348,6 +374,7 @@ struct VaultImportView: View {
     pose = VaultPhotoPose.allCases.first { !used.contains($0) } ?? .frontRelaxed
   }
   private func requestCamera() {
+    guard vault.allows(route.session), !vault.gate.covered else { return }
     guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
       cameraError = "Camera unavailable."
       return
@@ -358,7 +385,8 @@ struct VaultImportView: View {
       if permitted {
         cameraRoute = VaultCameraRoute(
           session: route.session,
-          plan: VaultPhotoCapturePlan.single(pose: pose, photos: vault.photos),
+          plan: VaultPhotoCapturePlan.single(
+            pose: pose, photos: vault.photos, stencil: stencil),
           day: day, sequential: false)
       } else {
         cameraError = "Allow camera access in the iOS settings for Reps."

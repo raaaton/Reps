@@ -1,3 +1,17 @@
+## Workout load, photo stencils and reminders — 1.5.12 (134)
+
+Set **Body Weight %** in an exercise's settings. Each new set captures the
+configured share of the latest weigh-in on or before its date. History and
+charts show total load, while goals and backpack composition use added weight.
+
+**Take Photo** can use any photo in the private vault as a stencil. The default
+uses the latest photo matching the selected pose, and **None** turns it off.
+**Photo Session** repeats the photos from the latest day's stack as before.
+
+Tapping a reminder opens the scheduled workout, the locked Physique vault, or
+body-weight entry. The test notification opens notification settings.
+[Implementation and verification](docs/exec-plans/2026-11-28-workout-load-stencil-reminder-routes.md)
+
 > Installed 1.5.8 (130): native Edit/Done reordering in Progress and Settings → Exercises, sharing one persisted catalogue order.457host tests,13metadata checks, strict lint and native build/inspection pass; direct USB postflight confirms unchanged identity/certificate/capabilities. Native drag/UI await owner review. See [implementation and delivery](docs/exec-plans/2026-11-06-exercise-order.md).
 
 ## Historical progression editing — 1.5.11 (133)

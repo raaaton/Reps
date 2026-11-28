@@ -1,6 +1,21 @@
-# Données d’entraînement — CSV Reps v1 et archive JSON v1
+# Données d’entraînement — CSV Reps et archive JSON
 
-6 November 2026: the current training JSON is version 10. Configuration adds
+## Charge de poids corporel — CSV v4 et JSON v12
+
+Le CSV v4 ajoute `body_weight_percentage` sur les lignes d’exercice et de série,
+et `body_weight_load_kg` sur les lignes de série. La colonne `weight_kg` reste le
+lest. Le pourcentage entier est compris entre 0 et 100. Une contribution vide
+indique qu’aucun poids corporel n’a été enregistré pour la série. Les CSV v1 à v3
+restent lisibles.
+
+Le JSON v12 conserve `bodyWeightPercentage` dans les définitions d’exercice et
+`bodyWeightLoadGrams` dans les séries. Ces champs facultatifs préservent la
+configuration et les valeurs figées dans les sauvegardes. Les archives
+antérieures restent lisibles sans recalculer les séries existantes.
+
+## Historique du format
+
+6 November 2026: training JSON version 10 adds
 `archivedExercises`, an array of preserved exercise definitions disjoint from the
 active catalogue (at most 1,000). Versions 1–9 import with an empty explicit archive;
 their historical exercise snapshots remain available. Version 10 requires the

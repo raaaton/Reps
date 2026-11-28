@@ -11,6 +11,23 @@ extension RepsRepository {
       id: try row.text("id"), dayKey: try row.text("day_key"), grams: try row.integer("grams"))
   }
 
+  func bodyWeightLoad(percentage: Int?, on dayKey: String) throws -> Int? {
+    guard let percentage, percentage > 0,
+      let row = try database.query(
+        "SELECT grams FROM body_weight_measurements WHERE day_key<=? ORDER BY day_key DESC LIMIT 1",
+        [.text(dayKey)]
+      ).first
+    else { return nil }
+    let grams = try row.integer("grams")
+    return grams / 100 * percentage + (grams % 100 * percentage + 50) / 100
+  }
+
+  func validateTotalLoad(added: Int, bodyWeight: Int?) throws {
+    guard !added.addingReportingOverflow(bodyWeight ?? 0).overflow else {
+      throw TrainingError.invalid("The total load is too large. Check the added weight.")
+    }
+  }
+
   public func saveBodyWeight(
     _ proposed: BodyWeightMeasurement, original: BodyWeightMeasurement?, now: Int,
     calendar: Calendar = .current

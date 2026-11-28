@@ -5,7 +5,8 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasVariants = archiveVersion == 11
+    let hasBodyWeightLoad = archiveVersion == 12
+    let hasVariants = archiveVersion == 11 || hasBodyWeightLoad
     let hasArchives = archiveVersion == 10 || hasVariants
     let hasBackpack = archiveVersion == 9 || hasArchives
     let hasMaximum = archiveVersion == 8 || hasBackpack
@@ -35,7 +36,8 @@ extension TrainingTransfer {
         [
           "id", "name", "tracking", "setCount", "minimumReps", "maximumReps", "durationSeconds",
           "isEnabled",
-        ] + (hasVariants ? ["variant"] : []))
+        ] + (hasVariants ? ["variant"] : [])
+          + (hasBodyWeightLoad ? ["bodyWeightPercentage"] : []))
       if let raw = value["variant"], !(raw is NSNull) { try variant(raw) }
     }
     func components(_ raw: Any?) throws {
@@ -176,7 +178,7 @@ extension TrainingTransfer {
             [
               "id", "number", "repetitions", "durationMS", "weightGrams", "completedAt",
               "components",
-            ])
+            ] + (hasBodyWeightLoad ? ["bodyWeightLoadGrams"] : []))
           try components(set["components"])
         }
       }

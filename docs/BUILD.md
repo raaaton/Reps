@@ -1,5 +1,15 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 28 November 2026 — workout load, stencils and reminders 1.5.12 (134)
+
+Training schema 23 and JSON v12 preserve body-weight contribution without
+backfilling older records. Host tests, strict lint, 13 metadata checks and native
+app/widget build and inspection passed. USB installation stopped at Apple
+provisioning HTTP 409 `ENTITY_ERROR`, “There are no current IOS devices on this
+team matching the provided device IDs.” Postflight verified 1.5.11 (133) remains
+installed with the existing identity, capabilities and certificate.
+[Implementation and verification](exec-plans/2026-11-28-workout-load-stencil-reminder-routes.md)
+
 ## 21 November 2026 — historical progression editor 1.5.11 (133)
 
 480 XCTest / zero failures (10.656 s), 10 Swift Testing / zero failures,

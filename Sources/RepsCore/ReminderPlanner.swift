@@ -109,7 +109,7 @@ public enum ReminderPlanner {
           [.year, .month, .day, .hour, .minute, .second], from: occurrence)
         result.append(
           ReminderOccurrence(
-            id: "sport.local.workout.\(schedule.id).\(key)", kind: .workout,
+            id: WorkoutReminder(scheduleID: schedule.id, dayKey: key).identifier, kind: .workout,
             title: "🏋️‍♂️ \(schedule.name)",
             body: "Your workout is scheduled for today.", components: components,
             repeats: false, date: occurrence))

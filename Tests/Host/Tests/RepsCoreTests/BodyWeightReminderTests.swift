@@ -77,8 +77,6 @@ final class BodyWeightReminderTests: XCTestCase, @unchecked Sendable {
       ReminderPolicy.destination(
         identifier: "sport.local.bodyweight.2026-10-20", kind: "bodyWeight"), .bodyWeight)
     XCTAssertEqual(ReminderDestination.bodyWeight.tabIndex, 2)
-    XCTAssertEqual(ReminderDestination.progression.tabIndex, 2)
-    XCTAssertEqual(ReminderDestination.today.tabIndex, 0)
     XCTAssertNil(
       ReminderPolicy.destination(
         identifier: "sport.local.bodyweight.2026-10-20", kind: "photos"))

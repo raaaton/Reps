@@ -17,9 +17,14 @@ public struct WorkoutSet: Codable, Identifiable, Equatable, Sendable {
   public let weightGrams: Int
   public let completedAt: Int
   public var components: [LoadComponent]? = nil
+  public let bodyWeightLoadGrams: Int?
+  public var totalWeightGrams: Int? {
+    let (total, overflow) = weightGrams.addingReportingOverflow(bodyWeightLoadGrams ?? 0)
+    return overflow ? nil : total
+  }
   public init(
     id: String, number: Int, repetitions: Int?, durationMS: Int?, weightGrams: Int,
-    completedAt: Int, components: [LoadComponent]? = nil
+    completedAt: Int, components: [LoadComponent]? = nil, bodyWeightLoadGrams: Int? = nil
   ) {
     self.id = id
     self.number = number
@@ -28,6 +33,7 @@ public struct WorkoutSet: Codable, Identifiable, Equatable, Sendable {
     self.weightGrams = weightGrams
     self.completedAt = completedAt
     self.components = components
+    self.bodyWeightLoadGrams = bodyWeightLoadGrams
   }
 }
 public struct WorkoutExercise: Codable, Identifiable, Equatable, Sendable {

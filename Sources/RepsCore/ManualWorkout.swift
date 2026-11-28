@@ -120,35 +120,39 @@ extension RepsRepository {
         }
         return definition
       }
+      let dayKey = WorkoutClock.dayKey(draft.performedAt, calendar: calendar)
       try database.execute(
         "INSERT INTO workouts VALUES(?,'manual',?,?,?,?,'completed',?)",
         [
           .text(draft.id), .text(name),
-          .text(WorkoutClock.dayKey(draft.performedAt, calendar: calendar)),
+          .text(dayKey),
           .integer(draft.performedAt), .integer(draft.performedAt), .integer(snapshot.restSeconds),
         ])
       for (position, entry) in draft.exercises.enumerated() {
         let definition = definitions[position]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(entry.sets.count),
             definition.minimumReps.map(SQLValue.integer) ?? .null,
             definition.maximumReps.map(SQLValue.integer) ?? .null,
             definition.durationSeconds.map(SQLValue.integer) ?? .null,
-            .integer(position), entry.feelingTenths.map(SQLValue.integer) ?? .null,
+            .integer(position), entry.feelingTenths.sql, definition.bodyWeightPercentage.sql,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
+        let bodyWeight = try bodyWeightLoad(
+          percentage: definition.bodyWeightPercentage, on: dayKey)
         for (index, set) in entry.sets.enumerated() {
+          try validateTotalLoad(added: set.weightGrams, bodyWeight: bodyWeight)
           try database.execute(
-            "INSERT INTO workout_sets(id,exercise_id,number,repetitions,duration_ms,weight_grams,completed_at) VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO workout_sets(id,exercise_id,number,repetitions,duration_ms,weight_grams,completed_at,body_weight_load_grams) VALUES(?,?,?,?,?,?,?,?)",
             [
               .text(UUID().uuidString), .text(exerciseID), .integer(index + 1),
               set.repetitions.map(SQLValue.integer) ?? .null,
               set.durationMS.map(SQLValue.integer) ?? .null, .integer(set.weightGrams),
-              .integer(draft.performedAt),
+              .integer(draft.performedAt), bodyWeight.sql,
             ])
         }
       }

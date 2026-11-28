@@ -49,6 +49,25 @@ final class VaultPhotoCapturePlanTests: XCTestCase {
     XCTAssertNil(empty.steps.first?.reference)
     XCTAssertEqual(empty.steps.map(\.pose), [.other])
   }
+  func testSinglePhotoCanFreezeAnOlderUnassignedStencilIndependentlyOfSavedPose() {
+    let reference = photo("chosen", "2026-10-30", nil)
+    var photos = [reference, photo("automatic", "2026-11-01", .back)]
+    let plan = VaultPhotoCapturePlan.single(
+      pose: .back, photos: photos, stencil: .photo(reference.id))
+    photos.removeAll()
+    XCTAssertEqual(plan.steps.first?.reference, reference)
+    XCTAssertEqual(plan.steps.first?.pose, .back)
+    XCTAssertEqual(plan.referenceDay, "2026-10-30")
+  }
+  func testNoStencilAndMissingChosenStencilDoNotFallBackToMatchingPose() {
+    let photos = [photo("automatic", "2026-11-01", .back)]
+    for stencil in [VaultPhotoCapturePlan.Stencil.none, .photo("removed")] {
+      let plan = VaultPhotoCapturePlan.single(pose: .back, photos: photos, stencil: stencil)
+      XCTAssertNil(plan.steps.first?.reference)
+      XCTAssertNil(plan.referenceDay)
+      XCTAssertEqual(plan.steps.first?.pose, .back)
+    }
+  }
   func testCapturedPhotosCannotChangeFrozenReferencesOrSteps() {
     var photos = [photo("reference", "2026-11-01", .back)]
     let plan = VaultPhotoCapturePlan.latestSession(photos)

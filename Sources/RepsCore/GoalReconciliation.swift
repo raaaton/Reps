@@ -10,7 +10,10 @@ extension TrainingExercise {
       setCount: try row.integer("set_count"), minimumReps: try row.optionalInteger("minimum_reps"),
       maximumReps: try row.optionalInteger("maximum_reps"),
       durationSeconds: try row.optionalInteger("duration_seconds"),
-      isEnabled: try row.integer("enabled") == 1)
+      isEnabled: try row.integer("enabled") == 1,
+      bodyWeightPercentage: try row.values["body_weight_percentage"].map { _ in
+        try row.optionalInteger("body_weight_percentage")
+      } ?? nil)
   }
 }
 

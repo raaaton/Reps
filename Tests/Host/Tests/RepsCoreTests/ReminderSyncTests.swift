@@ -91,7 +91,7 @@ final class ReminderSyncTests: XCTestCase, @unchecked Sendable {
     let pending = await transport.pending()
     XCTAssertTrue(pending.isEmpty)
   }
-  func testTestNotificationSurvivesReminderSyncAndIsNotCountedOrRouted() async throws {
+  func testTestNotificationSurvivesReminderSyncAndIsNotCounted() async throws {
     let repository = try RepsRepository(path: ":memory:")
     try await repository.saveNotificationPreferences(NotificationPreferences(photosEnabled: true))
     let context = try await repository.reminderContext()
@@ -109,18 +109,34 @@ final class ReminderSyncTests: XCTestCase, @unchecked Sendable {
     XCTAssertFalse(ReminderPolicy.managed(ReminderPolicy.testIdentifier))
     XCTAssertTrue(ReminderPolicy.presents(ReminderPolicy.testIdentifier))
     XCTAssertFalse(ReminderPolicy.presents("foreign"))
+    XCTAssertEqual(
+      ReminderPolicy.destination(identifier: ReminderPolicy.testIdentifier, kind: nil),
+      .notifications)
+    XCTAssertEqual(ReminderDestination.notifications.tabIndex, 3)
     XCTAssertNil(
       ReminderPolicy.destination(identifier: ReminderPolicy.testIdentifier, kind: "photos"))
   }
   func testRoutesRejectMismatchedPayloadAndPermissionNeverRepromptsDenial() {
     XCTAssertEqual(
       ReminderPolicy.destination(identifier: "sport.local.photos.monthly", kind: "photos"),
-      .progression)
+      .photos)
+    XCTAssertEqual(ReminderDestination.photos.tabIndex, 2)
     XCTAssertEqual(
       ReminderPolicy.destination(
-        identifier: "sport.local.workout.legs.2026-10-13", kind: "workout"), .today)
+        identifier: "sport.local.workout.legs.a.2026-10-13", kind: "workout"),
+      .workout(WorkoutReminder(scheduleID: "legs.a", dayKey: "2026-10-13")))
+    XCTAssertEqual(
+      ReminderDestination.workout(WorkoutReminder(scheduleID: "legs.a", dayKey: "2026-10-13"))
+        .tabIndex,
+      0)
     XCTAssertNil(
       ReminderPolicy.destination(identifier: "sport.local.photos.monthly", kind: "workout"))
+    XCTAssertNil(
+      ReminderPolicy.destination(
+        identifier: "sport.local.workout.legs.2026-10-32", kind: "workout"))
+    XCTAssertNil(
+      ReminderPolicy.destination(
+        identifier: "sport.local.workout..2026-10-13", kind: "workout"))
     XCTAssertNil(ReminderPolicy.destination(identifier: "foreign", kind: "photos"))
     XCTAssertFalse(ReminderAuthorization.denied.mayRequest)
     XCTAssertFalse(ReminderAuthorization.allowed.mayRequest)

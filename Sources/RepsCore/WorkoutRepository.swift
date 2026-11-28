@@ -53,12 +53,12 @@ extension RepsRepository {
       for (position, exercise) in definitions.enumerated() {
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?)",
           [
             .text(exerciseID), .text(id), .text(exercise.id), .text(exercise.name),
             .text(exercise.tracking.rawValue), .integer(exercise.setCount),
             exercise.minimumReps.sql, exercise.maximumReps.sql, exercise.durationSeconds.sql,
-            .integer(position),
+            .integer(position), exercise.bodyWeightPercentage.sql,
           ])
         try writeWorkoutVariant(exercise, occurrenceID: exerciseID)
         if var goal = schedule.goals[exercise.id] {
@@ -283,13 +283,19 @@ extension RepsRepository {
       reps = nil
       duration = completedAt - start
     }
+    let added = exercise.setWeightGrams ?? weightGrams
+    let bodyWeight = try bodyWeightLoad(
+      percentage: exercise.definition.bodyWeightPercentage,
+      on: WorkoutClock.dayKey(completedAt))
+    try validateTotalLoad(added: added, bodyWeight: bodyWeight)
     try database.execute(
-      "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?)",
+      "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?,?)",
       [
         .text(UUID().uuidString), .text(exerciseID), .integer(number), reps.sql, duration.sql,
-        .integer(exercise.setWeightGrams ?? weightGrams), .integer(completedAt),
+        .integer(added), .integer(completedAt),
         try WeightInventory.encode(
           exercise.setWeightGrams != nil ? exercise.setComponents : load?.components),
+        bodyWeight.sql,
       ])
     try database.execute(
       "UPDATE workout_exercises SET set_started_at=NULL,set_weight_grams=NULL,set_ended_at=NULL,set_load_components=NULL WHERE id=?",
@@ -481,5 +487,5 @@ extension RepsRepository {
 }
 
 extension Optional where Wrapped == Int {
-  fileprivate var sql: SQLValue { self.map(SQLValue.integer) ?? .null }
+  var sql: SQLValue { self.map(SQLValue.integer) ?? .null }
 }

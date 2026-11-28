@@ -126,6 +126,7 @@ struct ExerciseEditor: View {
   @State private var minimum: String
   @State private var maximum: String
   @State private var duration: String
+  @State private var bodyWeightPercentage: String
   @State private var saving = false
   @State private var error: String?
   let isNew: Bool
@@ -135,6 +136,7 @@ struct ExerciseEditor: View {
     _minimum = State(initialValue: String(exercise.minimumReps ?? 8))
     _maximum = State(initialValue: String(exercise.maximumReps ?? 12))
     _duration = State(initialValue: exercise.durationSeconds.map(String.init) ?? "")
+    _bodyWeightPercentage = State(initialValue: String(exercise.bodyWeightPercentage ?? 0))
     self.isNew = isNew
   }
 
@@ -143,6 +145,18 @@ struct ExerciseEditor: View {
       Section {
         TextField("Exercise Name", text: $draft.name)
         Toggle("Exercise Enabled", isOn: $draft.isEnabled)
+      }
+      Section {
+        LabeledContent("Body Weight %") {
+          TextField("0", text: $bodyWeightPercentage)
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.trailing)
+            .accessibilityLabel("Body weight percentage")
+        }
+      } footer: {
+        Text(
+          "The latest weigh-in contributes this percentage to total load. Applies to all progressions of this exercise."
+        )
       }
       if !isNew {
         Section("Progressions") {
@@ -212,6 +226,11 @@ struct ExerciseEditor: View {
   private func save() {
     do {
       var exercise = draft
+      let percentage = bodyWeightPercentage.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard let value = Int(percentage.isEmpty ? "0" : percentage), (0...100).contains(value) else {
+        throw TrainingError.invalid("Enter a body weight percentage from 0 to 100.")
+      }
+      exercise.bodyWeightPercentage = value == 0 ? nil : value
       switch exercise.tracking {
       case .repetitions:
         exercise.minimumReps = Int(minimum)

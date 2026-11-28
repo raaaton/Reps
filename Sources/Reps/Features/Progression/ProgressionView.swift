@@ -5,12 +5,19 @@ struct ProgressionView: View {
   @EnvironmentObject private var store: TrainingStore
   @EnvironmentObject private var vault: PhotoVaultStore
   @Environment(\.scenePhase) private var scenePhase
+  @Binding var photoReminder: UUID?
   @State private var vaultOpen = false
   @State private var bodyWeightOpen = false
   @State private var bodyWeightVisible = false
-  @State private var awaitingBodyWeightDismissal = false
+  @State private var weightDraft: BodyWeightDraft?
+  @State private var awaitingModalDismissal = false
   @State private var selectedDay: AttendanceDay?
   @StateObject private var exerciseOrder = ExerciseOrderEditor()
+
+  init(photoReminder: Binding<UUID?>) {
+    _photoReminder = photoReminder
+  }
+
   var body: some View {
     TrainingContent { snapshot in
       let exercises = exerciseOrder.displayed(snapshot.exercises)
@@ -41,9 +48,7 @@ struct ProgressionView: View {
           }
           Section {
             NavigationLink {
-              BodyWeightView()
-                .onAppear { bodyWeightVisible = true }
-                .onDisappear { bodyWeightVisible = false }
+              bodyWeightView
             } label: {
               VStack(alignment: .leading, spacing: 4) {
                 Text("Body Weight").foregroundStyle(.primary)
@@ -103,12 +108,11 @@ struct ProgressionView: View {
     .navigationTitle("Progress")
     .modifier(ExerciseOrderControls(editor: exerciseOrder))
     .navigationDestination(isPresented: $bodyWeightOpen) {
-      BodyWeightView()
-        .onAppear { bodyWeightVisible = true }
-        .onDisappear { bodyWeightVisible = false }
+      bodyWeightView
     }
     .onChange(of: store.bodyWeightEntryRequest) { _, _ in openBodyWeightRequest() }
     .onChange(of: store.isReady) { _, _ in openBodyWeightRequest() }
+    .onChange(of: photoReminder, initial: true) { _, _ in openPhotoRequest() }
     .task { openBodyWeightRequest() }
     .task(id: scenePhase) {
       if scenePhase == .active { await vault.refreshPhotoActivity() }
@@ -130,25 +134,47 @@ struct ProgressionView: View {
     modalDismissed()
   }
   private func modalDismissed() {
-    awaitingBodyWeightDismissal = false
+    awaitingModalDismissal = false
+    openPhotoRequest()
     openBodyWeightRequest()
   }
+
+  private func openPhotoRequest() {
+    guard photoReminder != nil else { return }
+    if weightDraft != nil {
+      awaitingModalDismissal = true
+      weightDraft = nil
+    }
+    guard !dismissProgressModal() else { return }
+    photoReminder = nil
+    vaultOpen = true
+  }
+
   private func openBodyWeightRequest() {
     guard store.isReady, store.bodyWeightEntryRequest != nil else { return }
-    if vaultOpen {
-      awaitingBodyWeightDismissal = true
-      vault.leaveVault()
-      vaultOpen = false
-      return
-    }
-    if selectedDay != nil {
-      awaitingBodyWeightDismissal = true
-      selectedDay = nil
-      return
-    }
-    guard !awaitingBodyWeightDismissal, !bodyWeightVisible else { return }
+    guard !dismissProgressModal(), !bodyWeightVisible else { return }
     bodyWeightOpen = true
   }
+
+  private func dismissProgressModal() -> Bool {
+    if vaultOpen {
+      awaitingModalDismissal = true
+      vault.lock()
+      vaultOpen = false
+    }
+    if selectedDay != nil {
+      awaitingModalDismissal = true
+      selectedDay = nil
+    }
+    return awaitingModalDismissal
+  }
+
+  private var bodyWeightView: some View {
+    BodyWeightView(draft: $weightDraft, editorDismissed: modalDismissed)
+      .onAppear { bodyWeightVisible = true }
+      .onDisappear { bodyWeightVisible = false }
+  }
+
   private var summaries: [WorkoutSummary] { TrainingAnalytics.summaries(in: store.workouts) }
 }
 

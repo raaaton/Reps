@@ -8,13 +8,15 @@ final class ProgressFactsTests: XCTestCase, @unchecked Sendable {
     let definition = TrainingExercise(
       id: "x", name: "X", tracking: .repetitions, setCount: 4, minimumReps: 8, maximumReps: 12,
       durationSeconds: nil, isEnabled: true)
-    func record(_ reps: [Int], weight: Int = 3900, feeling: Int = 75) -> WorkoutExercise {
+    func record(
+      _ reps: [Int], weight: Int = 3900, feeling: Int = 75, bodyWeight: Int? = nil
+    ) -> WorkoutExercise {
       WorkoutExercise(
         id: "ex", definition: definition,
         sets: reps.enumerated().map {
           WorkoutSet(
             id: "\($0.offset)", number: $0.offset + 1, repetitions: $0.element, durationMS: nil,
-            weightGrams: weight, completedAt: 100)
+            weightGrams: weight, completedAt: 100, bodyWeightLoadGrams: bodyWeight)
         }, feelingTenths: feeling, setStartedAt: nil, setWeightGrams: nil, setEndedAt: nil)
     }
     let old = record([10, 10, 9, 8])
@@ -32,6 +34,12 @@ final class ProgressFactsTests: XCTestCase, @unchecked Sendable {
       ProgressFacts.compare(
         current: heavier, previous: old, restSeconds: 180, previousRestSeconds: 180),
       [.loadChanged(from: 3900, to: 4500)])
+    XCTAssertEqual(
+      ProgressFacts.compare(
+        current: record([10, 10, 9, 9], bodyWeight: 65_000),
+        previous: record([10, 10, 9, 8], bodyWeight: 60_000),
+        restSeconds: 180, previousRestSeconds: 180),
+      [.loadChanged(from: 63_900, to: 68_900)])
   }
   func testOverflowAndMissingMetricsNeverCreateFakeFact() {
     let def = TrainingExercise(

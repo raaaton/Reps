@@ -199,6 +199,7 @@ struct WorkoutSummaryList: View {
           ForEach(exercise.sets) { set in
             if let components = set.components, !components.isEmpty {
               DisclosureGroup {
+                bodyWeightRow(set)
                 ForEach(components) { component in
                   LabeledContent(
                     component.displayName, value: "\(WorkoutLabels.weight(component.grams)) kg")
@@ -209,6 +210,7 @@ struct WorkoutSummaryList: View {
             } else {
               VStack(alignment: .leading, spacing: 4) {
                 LabeledContent("Set \(set.number)", value: WorkoutLabels.performance(set))
+                bodyWeightRow(set)
                 if set.weightGrams > 0, set.components == nil {
                   Text("Composition not recorded").font(.caption).foregroundStyle(.secondary)
                 }
@@ -243,6 +245,14 @@ struct WorkoutSummaryList: View {
         reports = data
         reportError = nil
       } catch { if !Task.isCancelled { reportError = error.localizedDescription } }
+    }
+  }
+
+  @ViewBuilder
+  private func bodyWeightRow(_ set: WorkoutSet) -> some View {
+    if let grams = set.bodyWeightLoadGrams, grams > 0 {
+      LabeledContent("Body Weight Contribution", value: "\(WorkoutLabels.weight(grams)) kg")
+        .font(.caption).foregroundStyle(.secondary)
     }
   }
 }

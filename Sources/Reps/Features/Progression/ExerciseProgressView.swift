@@ -235,7 +235,7 @@ struct ExerciseProgressView: View {
       }
       Text(selectedDefinition.tracking == .duration ? "Duration" : "Repetitions").tag(
         selectedDefinition.tracking == .duration ? SessionTrendMetric.duration : .repetitions)
-      Text("Added Weight").tag(SessionTrendMetric.load)
+      Text("Load").tag(SessionTrendMetric.load)
     }
   }
   private func load() async {

@@ -60,7 +60,7 @@ struct NotificationsSettingsView: View {
           Text("Progress Photos")
         } footer: {
           Text(
-            "On the first of each month, at the chosen time. The reminder includes no photos and opens Progress; your vault stays locked."
+            "On the first of each month, at the chosen time. The reminder opens the locked Private Vault."
           )
         }
         Section {

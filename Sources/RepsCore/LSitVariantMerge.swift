@@ -48,12 +48,12 @@ extension RepsRepository {
       try database.execute("DELETE FROM archived_exercises WHERE id=?", [.text(parent.id)])
       if !before.exercises.contains(where: { $0.id == parent.id }) {
         try database.execute(
-          "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))",
+          "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises),?)",
           [
             .text(parent.id), .text(parent.name), .text(parent.tracking.rawValue),
             .integer(parent.setCount), parent.minimumReps.map(SQLValue.integer) ?? .null,
             parent.maximumReps.map(SQLValue.integer) ?? .null,
-            parent.durationSeconds.map(SQLValue.integer) ?? .null, .integer(1),
+            parent.durationSeconds.sql, .integer(1), parent.bodyWeightPercentage.sql,
           ])
       } else {
         try database.execute(

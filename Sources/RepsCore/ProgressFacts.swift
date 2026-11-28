@@ -17,10 +17,11 @@ public enum ProgressFacts {
       current.sets.count == previous.sets.count, !current.sets.isEmpty,
       current.sets.count == current.definition.setCount,
       previous.sets.count == previous.definition.setCount,
-      let weight = current.sets.first?.weightGrams,
-      let oldWeight = previous.sets.first?.weightGrams, weight >= 0, oldWeight >= 0,
-      current.sets.allSatisfy({ $0.weightGrams == weight }),
-      previous.sets.allSatisfy({ $0.weightGrams == oldWeight })
+      let weight = current.sets.first.flatMap(\.totalWeightGrams),
+      let oldWeight = previous.sets.first.flatMap(\.totalWeightGrams),
+      weight >= 0, oldWeight >= 0,
+      current.sets.allSatisfy({ $0.totalWeightGrams == weight }),
+      previous.sets.allSatisfy({ $0.totalWeightGrams == oldWeight })
     else { return false }
     return true
   }
@@ -31,7 +32,8 @@ public enum ProgressFacts {
       comparable(
         current: current, previous: previous, restSeconds: restSeconds,
         previousRestSeconds: previousRestSeconds),
-      let weight = current.sets.first?.weightGrams, let oldWeight = previous.sets.first?.weightGrams
+      let weight = current.sets.first.flatMap(\.totalWeightGrams),
+      let oldWeight = previous.sets.first.flatMap(\.totalWeightGrams)
     else { return [] }
     if weight > oldWeight { return [.loadChanged(from: oldWeight, to: weight)] }
     guard weight == oldWeight else { return [] }

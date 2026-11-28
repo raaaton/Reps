@@ -4,12 +4,15 @@ public enum ReminderAuthorization: Sendable, Equatable {
   case notDetermined, denied, allowed
   public var mayRequest: Bool { self == .notDetermined }
 }
-public enum ReminderDestination: Sendable {
-  case today, progression, bodyWeight
+public enum ReminderDestination: Equatable, Sendable {
+  case workout(WorkoutReminder)
+  case photos, bodyWeight, notifications
+
   public var tabIndex: Int {
     switch self {
-    case .today: 0
-    case .progression, .bodyWeight: 2
+    case .workout: 0
+    case .photos, .bodyWeight: 2
+    case .notifications: 3
     }
   }
 }
@@ -17,10 +20,13 @@ public enum ReminderPolicy {
   public static let testIdentifier = "sport.test.notification"
   public static func presents(_ id: String) -> Bool { managed(id) || id == testIdentifier }
   public static func managed(_ id: String) -> Bool { id.hasPrefix("sport.local.") }
-  public static func destination(identifier: String, kind: String) -> ReminderDestination? {
-    if identifier == "sport.local.photos.monthly", kind == "photos" { return .progression }
+  public static func destination(identifier: String, kind: String?) -> ReminderDestination? {
+    if identifier == testIdentifier, kind == nil { return .notifications }
+    if identifier == "sport.local.photos.monthly", kind == "photos" { return .photos }
     if identifier.hasPrefix("sport.local.bodyweight."), kind == "bodyWeight" { return .bodyWeight }
-    if identifier.hasPrefix("sport.local.workout."), kind == "workout" { return .today }
+    if kind == "workout", let reminder = WorkoutReminder(identifier: identifier) {
+      return .workout(reminder)
+    }
     return nil
   }
 }

@@ -18,6 +18,7 @@ extension RepsRepository {
       guard valid, weightGrams >= 0 else {
         throw TrainingError.invalid("Enter a positive result and a valid added weight.")
       }
+      try validateTotalLoad(added: weightGrams, bodyWeight: original.bodyWeightLoadGrams)
       let components: [LoadComponent]?
       if weightGrams == original.weightGrams {
         components = original.components

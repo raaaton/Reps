@@ -8,6 +8,7 @@ public enum TrainingCSV {
     "set_number", "repetitions", "duration_seconds", "weight_kg", "completed_at_ms",
     "components_json", "goal_json", "pending_start_ms", "pending_weight_kg", "pending_end_ms",
     "pending_components_json", "support_json", "variant_json",
+    "body_weight_percentage", "body_weight_load_kg",
   ]
   private static func decimal(_ value: Int) -> String {
     let fraction = value % 1000
@@ -50,7 +51,7 @@ public enum TrainingCSV {
     try append(columns)
     for w in workouts {
       let base = [
-        "3", "workout", w.id, w.name, w.dayKey, w.status.rawValue, w.scheduleID,
+        "4", "workout", w.id, w.name, w.dayKey, w.status.rawValue, w.scheduleID,
         String(w.startedAt), w.endedAt.map(String.init) ?? "", String(w.restSeconds),
       ]
       if w.exercises.isEmpty {
@@ -64,7 +65,7 @@ public enum TrainingCSV {
             d.minimumReps.map(String.init) ?? "", d.maximumReps.map(String.init) ?? "",
             d.durationSeconds.map(String.init) ?? "",
             e.feelingTenths.map { String($0 / 10) + "." + String($0 % 10) } ?? "",
-          ] + Array(repeating: "", count: 14)
+          ] + Array(repeating: "", count: columns.count - 19)
         row[1] = "exercise"
         row[26] = try json(e.goal)
         row[27] = e.setStartedAt.map(String.init) ?? ""
@@ -73,6 +74,7 @@ public enum TrainingCSV {
         row[30] = try json(e.setComponents)
         row[31] = try json(w.support)
         row[32] = try json(d.variant)
+        row[33] = d.bodyWeightPercentage.map(String.init) ?? ""
         if e.sets.isEmpty { try append(row) }
         for set in e.sets {
           var line = row
@@ -84,6 +86,7 @@ public enum TrainingCSV {
           line[23] = decimal(set.weightGrams)
           line[24] = String(set.completedAt)
           line[25] = try json(set.components)
+          line[34] = set.bodyWeightLoadGrams.map(decimal) ?? ""
           try append(line)
         }
       }
@@ -93,7 +96,9 @@ public enum TrainingCSV {
   }
   public static func decode(_ data: Data) throws -> [WorkoutSession] {
     var rows = try parse(data)
-    for legacyCount in [31, 32] where rows.first == Array(columns.prefix(legacyCount)) {
+    for legacyCount in [31, 32, 33] where rows.first == Array(columns.prefix(legacyCount)) {
+      guard rows.dropFirst().allSatisfy({ $0.count == legacyCount && $0.first != "4" })
+      else { throw TrainingTransfer.invalid }
       rows = rows.map { $0 + Array(repeating: "", count: columns.count - legacyCount) }
       rows[0] = columns
     }
@@ -101,8 +106,9 @@ public enum TrainingCSV {
     let records = Array(rows.dropFirst()).map { $0.map(unprotected) }
     guard
       records.allSatisfy({
-        $0.count == columns.count && ["1", "2", "3"].contains($0[0])
+        $0.count == columns.count && ["1", "2", "3", "4"].contains($0[0])
           && ["set", "exercise", "workout"].contains($0[1])
+          && ($0[0] == "4" || ($0[33].isEmpty && $0[34].isEmpty))
       })
     else { throw TrainingTransfer.invalid }
     var order: [String] = []
@@ -137,18 +143,19 @@ public enum TrainingCSV {
         guard
           lines.allSatisfy({
             Array($0[10...18]) == Array(ex[10...18]) && Array($0[26...30]) == Array(ex[26...30])
-              && $0[32] == ex[32]
+              && $0[32] == ex[32] && $0[33] == ex[33]
           }), let mode = TrackingMode(rawValue: ex[13])
         else { throw TrainingTransfer.invalid }
         var definition = TrainingExercise(
           id: ex[11], name: ex[12], tracking: mode, setCount: try integer(ex[14]),
           minimumReps: try optionalInteger(ex[15]), maximumReps: try optionalInteger(ex[16]),
-          durationSeconds: try optionalInteger(ex[17]), isEnabled: true)
+          durationSeconds: try optionalInteger(ex[17]), isEnabled: true,
+          bodyWeightPercentage: try optionalInteger(ex[33]))
         definition.variant = try decodeJSON(ex[32])
         var sets: [WorkoutSet] = []
         for row in lines {
           if row[1] == "exercise" {
-            guard lines.count == 1, row[19...25].allSatisfy(\.isEmpty) else {
+            guard lines.count == 1, row[19...25].allSatisfy(\.isEmpty), row[34].isEmpty else {
               throw TrainingTransfer.invalid
             }
           } else {
@@ -157,7 +164,7 @@ public enum TrainingCSV {
                 id: row[19], number: try integer(row[20]),
                 repetitions: try optionalInteger(row[21]), durationMS: try scaled(row[22]),
                 weightGrams: try requiredScaled(row[23]), completedAt: try integer(row[24]),
-                components: try decodeJSON(row[25])))
+                components: try decodeJSON(row[25]), bodyWeightLoadGrams: try scaled(row[34])))
           }
         }
         exercises.append(

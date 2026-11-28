@@ -52,13 +52,18 @@ struct NativeReminderTransport: ReminderTransport {
   }
 }
 
+struct ReminderNavigationRequest: Equatable {
+  let id = UUID()
+  let destination: ReminderDestination
+}
+
 @MainActor
 final class LocalReminderCoordinator: ObservableObject {
   static let shared = LocalReminderCoordinator()
   @Published private(set) var authorization: ReminderAuthorization = .notDetermined
   @Published private(set) var count = 0
   @Published private(set) var error: String?
-  @Published private(set) var destination: ReminderDestination?
+  @Published private(set) var navigationRequest: ReminderNavigationRequest?
   private let transport = NativeReminderTransport()
   private lazy var synchronizer = ReminderSynchronizer(transport: transport) {
     let repository = try await RepsRuntime.shared.repository()
@@ -101,8 +106,14 @@ final class LocalReminderCoordinator: ObservableObject {
         identifier: ReminderPolicy.testIdentifier, content: content,
         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)))
   }
-  func route(_ destination: ReminderDestination) { self.destination = destination }
-  func consumeDestination() { destination = nil }
+  func route(_ destination: ReminderDestination) {
+    navigationRequest = ReminderNavigationRequest(destination: destination)
+  }
+  func takeNavigationRequest() -> ReminderNavigationRequest? {
+    let request = navigationRequest
+    if request != nil { navigationRequest = nil }
+    return request
+  }
 }
 
 @MainActor
@@ -116,10 +127,11 @@ private final class RepsReminderDelegate: NSObject, UNUserNotificationCenterDele
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
   ) async {
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-      let kind = response.notification.request.content.userInfo["kind"] as? String,
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+    let request = response.notification.request
+    guard
       let destination = ReminderPolicy.destination(
-        identifier: response.notification.request.identifier, kind: kind)
+        identifier: request.identifier, kind: request.content.userInfo["kind"] as? String)
     else { return }
     await LocalReminderCoordinator.shared.route(destination)
   }
@@ -135,7 +147,7 @@ final class RepsAppDelegate: NSObject, UIApplicationDelegate {
 
   func application(
     _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     LocalReminderCoordinator.shared.install()
     return true

@@ -118,10 +118,11 @@ extension RepsRepository {
         return definition
       }
       // Date is a calendar record. Original timestamps/status/schedule remain forensic facts.
+      let dayKey = WorkoutClock.dayKey(draft.performedAt, calendar: calendar)
       try database.execute(
         "UPDATE workouts SET name=?,day_key=? WHERE id=?",
         [
-          .text(name), .text(WorkoutClock.dayKey(draft.performedAt, calendar: calendar)),
+          .text(name), .text(dayKey),
           .text(draft.id),
         ])
       try database.execute("DELETE FROM workout_rests WHERE workout_id=?", [.text(draft.id)])
@@ -132,7 +133,7 @@ extension RepsRepository {
         let exerciseID = prior?.id ?? UUID().uuidString
         let pending = prior.flatMap { entry.preservesDecision(for: $0) ? $0 : nil }
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(definition.setCount),
@@ -143,7 +144,7 @@ extension RepsRepository {
             pending?.setStartedAt.map(SQLValue.integer) ?? .null,
             pending?.setWeightGrams.map(SQLValue.integer) ?? .null,
             pending?.setEndedAt.map(SQLValue.integer) ?? .null,
-            try WeightInventory.encode(pending?.setComponents),
+            try WeightInventory.encode(pending?.setComponents), definition.bodyWeightPercentage.sql,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         if let prior, definition.variantID == prior.definition.variantID, let goal = prior.goal {
@@ -162,14 +163,19 @@ extension RepsRepository {
         for (index, set) in entry.sets.enumerated() {
           let previous = prior?.sets.first { $0.id == set.sourceID }
           let components = previous?.weightGrams == set.weightGrams ? previous?.components : nil
+          let bodyWeight =
+            try previous == nil
+            ? bodyWeightLoad(percentage: definition.bodyWeightPercentage, on: dayKey)
+            : previous?.bodyWeightLoadGrams
+          try validateTotalLoad(added: set.weightGrams, bodyWeight: bodyWeight)
           try database.execute(
-            "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO workout_sets VALUES(?,?,?,?,?,?,?,?,?)",
             [
               .text(previous?.id ?? UUID().uuidString), .text(exerciseID), .integer(index + 1),
               set.repetitions.map(SQLValue.integer) ?? .null,
               set.durationMS.map(SQLValue.integer) ?? .null, .integer(set.weightGrams),
               .integer(previous?.completedAt ?? draft.performedAt),
-              try WeightInventory.encode(components),
+              try WeightInventory.encode(components), bodyWeight.sql,
             ])
         }
       }

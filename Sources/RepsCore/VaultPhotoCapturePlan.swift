@@ -2,6 +2,12 @@ import Foundation
 
 // A launch-time value: captures saved later never change this session's references.
 public struct VaultPhotoCapturePlan: Sendable, Equatable {
+  public enum Stencil: Sendable, Equatable {
+    case latestMatchingPose
+    case none
+    case photo(String)
+  }
+
   public struct Step: Sendable, Equatable, Identifiable {
     public var id: String { reference?.id ?? "single-\(pose?.rawValue ?? "unassigned")" }
     public let pose: VaultPhotoPose?
@@ -14,8 +20,15 @@ public struct VaultPhotoCapturePlan: Sendable, Equatable {
     let steps = day.photos.map { Step(pose: $0.metadata.pose, reference: $0) }
     return Self(steps: steps, referenceDay: day.id)
   }
-  public static func single(pose: VaultPhotoPose, photos: [VaultPhotoEntry]) -> Self {
-    let reference = VaultPhotoCollection.candidates(photos, pose: pose).last
+  public static func single(
+    pose: VaultPhotoPose, photos: [VaultPhotoEntry], stencil: Stencil = .latestMatchingPose
+  ) -> Self {
+    let reference: VaultPhotoEntry? =
+      switch stencil {
+      case .latestMatchingPose: VaultPhotoCollection.candidates(photos, pose: pose).last
+      case .none: nil
+      case .photo(let id): photos.first { $0.id == id }
+      }
     return Self(
       steps: [Step(pose: pose, reference: reference)], referenceDay: reference?.metadata.dayKey)
   }

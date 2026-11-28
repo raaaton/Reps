@@ -32,7 +32,7 @@ public struct TrainingDataSet: Codable, Equatable, Sendable {
 }
 public struct TrainingArchive: Codable, Equatable, Sendable {
   public var format = "sport.training"
-  public var version = 11
+  public var version = 12
   public var includesPrivatePhotos = false
   public var createdAt: Int
   public var contents: TrainingDataSet
@@ -103,12 +103,13 @@ public struct TrainingArchive: Codable, Equatable, Sendable {
         }
         value.contents.configuration.variants = definitions.map(ExerciseVariant.base)
       }
+      if value.version == 11 { value.version = 12 }
       try value.validate()
       return value
     } catch let error as TrainingError { throw error } catch { throw TrainingTransfer.invalid }
   }
   func validate() throws {
-    guard format == "sport.training", version == 11, !includesPrivatePhotos else {
+    guard format == "sport.training", version == 12, !includesPrivatePhotos else {
       throw TrainingError.invalid(
         "This is not a compatible Reps training backup. Private photos are not supported."
       )

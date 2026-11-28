@@ -3,11 +3,23 @@ import SportLiveSupport
 import SwiftUI
 
 struct TodayView: View {
+  private enum ReminderDetail: Hashable {
+    case history(String)
+    case schedule(String)
+  }
+
   @Environment(\.repsAccent) private var accentChoice
   @EnvironmentObject private var store: TrainingStore
+  @Binding var workoutReminder: WorkoutReminder?
   @State private var route: WorkoutRoute?
+  @State private var reminderDetail: ReminderDetail?
   @State private var skillPracticeID: String?
   @State private var restartScheduleID: String?
+
+  init(workoutReminder: Binding<WorkoutReminder?>) {
+    _workoutReminder = workoutReminder
+  }
+
   var body: some View {
     TrainingContent { snapshot in
       TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -133,6 +145,13 @@ struct TodayView: View {
     .onChange(of: store.isReady) { _, _ in openLinkedWorkout() }
     .onChange(of: store.workouts.active?.id) { _, _ in openLinkedWorkout() }
     .onChange(of: store.workouts.history) { _, _ in openLinkedWorkout() }
+    .onChange(of: store.isReady, initial: true) { _, _ in openWorkoutReminder() }
+    .navigationDestination(item: $reminderDetail) { detail in
+      switch detail {
+      case .history(let id): WorkoutHistoryDetail(workoutID: id)
+      case .schedule(let id): ScheduleDetailView(scheduleID: id)
+      }
+    }
     .sheet(
       isPresented: Binding(
         get: { skillPracticeID != nil }, set: { if !$0 { skillPracticeID = nil } })
@@ -160,6 +179,25 @@ struct TodayView: View {
     guard let id = store.pendingWorkoutID, case .ready = store.phase else { return }
     route = WorkoutRoute(scheduleID: "", workoutID: id)
     store.consumeWorkoutLink()
+  }
+  private func openWorkoutReminder() {
+    guard let workoutReminder, case .ready(let snapshot) = store.phase else { return }
+    self.workoutReminder = nil
+    let target = workoutReminder.target(in: snapshot, workouts: store.workouts, now: Date())
+    switch target {
+    case .prepare(let id):
+      if store.activeSkillPractice == nil {
+        route = WorkoutRoute(scheduleID: id, workoutID: nil)
+      } else {
+        reminderDetail = .schedule(id)
+      }
+    case .resume(let id):
+      route = WorkoutRoute(scheduleID: nil, workoutID: id)
+    case .history(let id):
+      reminderDetail = .history(id)
+    case .schedule(let id):
+      reminderDetail = .schedule(id)
+    }
   }
   private func completedWorkout(scheduleID: String, date: Date) -> WorkoutSummary? {
     let day = WorkoutClock.dayKey(Int(date.timeIntervalSince1970 * 1000))

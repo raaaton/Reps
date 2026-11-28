@@ -1,5 +1,7 @@
 import SwiftUI
 
+enum SettingsDestination: Hashable { case notifications }
+
 struct SettingsView: View {
   @AppStorage(RepsHaptics.preferenceKey) private var hapticsEnabled = true
   var body: some View {
@@ -35,9 +37,7 @@ struct SettingsView: View {
       }
 
       Section("Reminders and Privacy") {
-        NavigationLink {
-          NotificationsSettingsView()
-        } label: {
+        NavigationLink(value: SettingsDestination.notifications) {
           Label("Notifications", systemImage: "bell")
         }
 
@@ -76,6 +76,11 @@ struct SettingsView: View {
     }
     .navigationTitle("Settings")
     .scrollBounceBehavior(.basedOnSize)
+    .navigationDestination(for: SettingsDestination.self) { destination in
+      switch destination {
+      case .notifications: NotificationsSettingsView()
+      }
+    }
   }
 }
 

@@ -15,10 +15,12 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
   public var durationSeconds: Int?
   public var isEnabled: Bool
   public var variant: ExerciseVariant? = nil
+  public var bodyWeightPercentage: Int? = nil
 
   public init(
     id: String, name: String, tracking: TrackingMode, setCount: Int,
-    minimumReps: Int?, maximumReps: Int?, durationSeconds: Int?, isEnabled: Bool
+    minimumReps: Int?, maximumReps: Int?, durationSeconds: Int?, isEnabled: Bool,
+    bodyWeightPercentage: Int? = nil
   ) {
     self.id = id
     self.name = name
@@ -28,6 +30,7 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
     self.maximumReps = maximumReps
     self.durationSeconds = durationSeconds
     self.isEnabled = isEnabled
+    self.bodyWeightPercentage = bodyWeightPercentage
   }
 
   public func validated() throws -> Self {
@@ -37,6 +40,9 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
       throw TrainingError.invalid("Enter an exercise name.")
     }
     try TrainingText.validate(name: result.name, id: id)
+    guard (0...100).contains(bodyWeightPercentage ?? 0) else {
+      throw TrainingError.invalid("Enter a body weight percentage from 0 to 100.")
+    }
     guard setCount > 0 else { throw TrainingError.invalid("Choose at least one set.") }
     switch tracking {
     case .repetitions:

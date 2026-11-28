@@ -133,7 +133,9 @@ public enum SessionTrends {
       let ex = record.exercise
       var total = 0
       if metric == .load {
-        total = ex.sets.map(\.weightGrams).max() ?? 0
+        let loads = ex.sets.compactMap(\.totalWeightGrams)
+        guard loads.count == ex.sets.count, let maximum = loads.max() else { return nil }
+        total = maximum
       } else {
         if metric == .repetitions || metric == .duration, let weight {
           guard ex.sets.allSatisfy({ $0.weightGrams == weight }) else { return nil }
@@ -141,8 +143,10 @@ public enum SessionTrends {
         for set in ex.sets {
           let value: Int
           if metric == .volume {
-            guard let repetitions = set.repetitions else { return nil }
-            let (product, overflow) = repetitions.multipliedReportingOverflow(by: set.weightGrams)
+            guard let repetitions = set.repetitions, let load = set.totalWeightGrams else {
+              return nil
+            }
+            let (product, overflow) = repetitions.multipliedReportingOverflow(by: load)
             guard !overflow else { return nil }
             value = product
           } else {

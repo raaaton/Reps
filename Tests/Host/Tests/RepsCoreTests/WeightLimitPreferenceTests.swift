@@ -89,7 +89,7 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
     try await r.saveMaximumWeightObjects(20)
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 11)
+    XCTAssertEqual(decoded.version, 12)
     let target = try RepsRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
@@ -133,6 +133,6 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
     let reopened = try RepsRepository(path: path)
     let after = try await reopened.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 22)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 23)
   }
 }

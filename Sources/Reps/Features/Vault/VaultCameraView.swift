@@ -141,7 +141,7 @@ struct VaultCameraView: View {
           Text("Reference: \(WorkoutLabels.day(reference.metadata.dayKey))")
             .font(.caption).foregroundStyle(.secondary)
         } else {
-          Text("First photo of this pose").font(.caption).foregroundStyle(.secondary)
+          Text("No Stencil").font(.caption).foregroundStyle(.secondary)
         }
       }
       GeometryReader { geometry in
@@ -173,7 +173,10 @@ struct VaultCameraView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
           camera.countdown.map { "Photo in \($0) seconds" }
-            ?? (camera.capture == nil ? "Camera preview with pose reference" : "Captured photo")
+            ?? (camera.capture == nil
+              ? (route.sequential || step.reference != nil
+                ? "Camera preview with pose reference" : "Camera preview")
+              : "Captured photo")
         )
         .accessibilityAddTraits(.updatesFrequently)
         .frame(width: geometry.size.width, height: geometry.size.height)

@@ -106,7 +106,8 @@ extension TrainingTransfer {
           guard goal.definition.id == exercise.definition.id else { throw invalid }
         }
         for (index, set) in exercise.sets.enumerated() {
-          guard set.number == index + 1,
+          guard set.number == index + 1, (set.bodyWeightLoadGrams ?? 0) >= 0,
+            set.totalWeightGrams != nil,
             exercise.definition.tracking == .repetitions
               ? (set.repetitions ?? 0) > 0 && set.durationMS == nil
               : (set.durationMS ?? 0) > 0 && set.repetitions == nil

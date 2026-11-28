@@ -5,7 +5,8 @@ struct BodyWeightView: View {
   @EnvironmentObject private var store: TrainingStore
   @State private var period: ChartPeriod = .threeMonths
   @State private var selectedID: String?
-  @State private var draft: BodyWeightDraft?
+  @Binding var draft: BodyWeightDraft?
+  let editorDismissed: () -> Void
   @State private var deleting: BodyWeightMeasurement?
   @State private var busy = false
   @State private var error: String?
@@ -91,7 +92,7 @@ struct BodyWeightView: View {
           .tint(.white).disabled(busy)
       }
     }
-    .sheet(item: $draft, onDismiss: openRequestedEntry) {
+    .sheet(item: $draft, onDismiss: dismissEditor) {
       BodyWeightEditor(measurement: $0.measurement)
     }
     .onChange(of: period) { _, _ in selectedID = nil }
@@ -118,6 +119,10 @@ struct BodyWeightView: View {
     } message: {
       Text(error ?? "")
     }
+  }
+  private func dismissEditor() {
+    editorDismissed()
+    openRequestedEntry()
   }
   private func openRequestedEntry() {
     guard store.isReady, store.bodyWeightEntryRequest != nil, draft == nil else { return }

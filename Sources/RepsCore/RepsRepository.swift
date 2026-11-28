@@ -159,17 +159,17 @@ public actor RepsRepository {
         exercise.minimumReps.map(SQLValue.integer) ?? .null,
         exercise.maximumReps.map(SQLValue.integer) ?? .null,
         exercise.durationSeconds.map(SQLValue.integer) ?? .null,
-        .integer(exercise.isEnabled ? 1 : 0), .text(exercise.id),
+        .integer(exercise.isEnabled ? 1 : 0), exercise.bodyWeightPercentage.sql, .text(exercise.id),
       ]
       if try database.query("SELECT id FROM exercises WHERE id=?", [.text(exercise.id)]).isEmpty {
         try database.execute(
           """
-          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,id,position)
-          VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
+          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,id,position)
+          VALUES(?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
           """, values)
       } else {
         try database.execute(
-          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=? WHERE id=?",
+          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=? WHERE id=?",
           values)
       }
       var base =

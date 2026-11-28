@@ -10,7 +10,10 @@ extension WorkoutExercise {
       id: try row.text("catalogue_id"), name: try row.text("name"), tracking: tracking,
       setCount: try row.integer("set_count"), minimumReps: try row.optionalInteger("minimum_reps"),
       maximumReps: try row.optionalInteger("maximum_reps"),
-      durationSeconds: try row.optionalInteger("duration_seconds"), isEnabled: true)
+      durationSeconds: try row.optionalInteger("duration_seconds"), isEnabled: true,
+      bodyWeightPercentage: try row.values["body_weight_percentage"].map { _ in
+        try row.optionalInteger("body_weight_percentage")
+      } ?? nil)
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='workout_variants'")).isEmpty
@@ -29,7 +32,10 @@ extension WorkoutExercise {
         repetitions: try row.optionalInteger("repetitions"),
         durationMS: try row.optionalInteger("duration_ms"),
         weightGrams: try row.integer("weight_grams"), completedAt: try row.integer("completed_at"),
-        components: try WeightInventory.decode(row.optionalText("load_components")))
+        components: try WeightInventory.decode(row.optionalText("load_components")),
+        bodyWeightLoadGrams: try row.values["body_weight_load_grams"].map { _ in
+          try row.optionalInteger("body_weight_load_grams")
+        } ?? nil)
     }
     var exercise = WorkoutExercise(
       id: id, definition: definition, sets: sets,
