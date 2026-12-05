@@ -110,7 +110,7 @@ struct ProgressionView: View {
     .navigationDestination(isPresented: $bodyWeightOpen) {
       bodyWeightView
     }
-    .onChange(of: store.bodyWeightEntryRequest) { _, _ in openBodyWeightRequest() }
+    .onChange(of: store.bodyWeightEntryRequest, initial: true) { _, _ in openBodyWeightRequest() }
     .onChange(of: store.isReady) { _, _ in openBodyWeightRequest() }
     .onChange(of: photoReminder, initial: true) { _, _ in openPhotoRequest() }
     .task { openBodyWeightRequest() }

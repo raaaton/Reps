@@ -1,5 +1,19 @@
 # Reps — design et interactions
 
+## 5 December 2026 — reminder taps, reserve and bar
+
+Notification taps select the relevant tab, rebuild its navigation stack and
+pass the destination to the screen presenting it. The photo route opens the
+locked vault. The notification test confirms the tap on its destination screen.
+[Apple notification guidelines](https://developer.apple.com/design/human-interface-guidelines/notifications)
+
+After the last set, a native picker offers Failure, 0–2, 3–5 and 6+ for
+repetitions. Timed holds use a qualitative reserve. Set the exercise's bar
+through the native **Use Bar** toggle and enter its shared mass on first use.
+[Apple picker guidelines](https://developer.apple.com/design/human-interface-guidelines/pickers)
+[Apple toggle guidelines](https://developer.apple.com/design/human-interface-guidelines/toggles)
+
+
 ## 21 November 2026 — historical progression correction, 1.5.11
 
 History → workout → Edit → exercise now shows a native Progression menu for both

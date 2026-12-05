@@ -13,7 +13,7 @@ extension TrainingExercise {
       isEnabled: try row.integer("enabled") == 1,
       bodyWeightPercentage: try row.values["body_weight_percentage"].map { _ in
         try row.optionalInteger("body_weight_percentage")
-      } ?? nil)
+      } ?? nil, barEnabled: try row.barEnabled)
   }
 }
 
@@ -118,9 +118,10 @@ extension TrainingSnapshot {
     workoutTargets(for: exercise).contains { assignment in
       guard let goal = assignment.goal else { return false }
       return !goal.isCompatible(with: assignment.exercise)
+        || goal.load.usesBar != (assignment.exercise.barEnabled == true)
         || !WeightInventory.isAvailable(
           goal.load, items: weightItems, maximumObjects: maximumWeightObjects,
-          backpackGrams: backpackWeightGrams)
+          backpackGrams: backpackWeightGrams, barGrams: barWeightGrams)
     }
   }
 }

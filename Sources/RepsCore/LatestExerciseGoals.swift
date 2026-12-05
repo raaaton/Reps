@@ -6,6 +6,8 @@ enum LatestExerciseGoals {
     _ database: SQLiteDatabase, exerciseIDs: Set<String>? = nil, scheduleIDs: Set<String>? = nil,
     variantIDs: Set<String>? = nil
   ) throws {
+    let hasRIR = try database.query("PRAGMA table_info(workout_exercises)")
+      .contains { try $0.text("name") == "workout_rir" }
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='exercise_variants'")).isEmpty
@@ -29,7 +31,7 @@ enum LatestExerciseGoals {
         let latest = try database.query(
           """
           SELECT e.*,w.schedule_id FROM workout_exercises e JOIN workouts w ON e.workout_id=w.id
-          WHERE \(hasVariants ? "(e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?))" : "e.catalogue_id=?") AND \(hasVariants ? "COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND" : "") w.status='completed' AND e.feeling_tenths IS NOT NULL
+          WHERE \(hasVariants ? "(e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?))" : "e.catalogue_id=?") AND \(hasVariants ? "COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND" : "") w.status='completed' AND (e.feeling_tenths IS NOT NULL\(hasRIR ? " OR e.workout_rir IS NOT NULL" : ""))
           ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,e.position DESC LIMIT 1
           """,
           hasVariants
@@ -40,7 +42,7 @@ enum LatestExerciseGoals {
         ).first
       else { continue }
       let previous = try WorkoutExercise.read(latest, database: database)
-      let loads = try WeightInventory.loads(
+      let bagLoads = try WeightInventory.loads(
         items: database.query("SELECT * FROM weight_items").map {
           WeightItem(
             id: try $0.text("id"), name: try $0.text("name"),
@@ -48,6 +50,12 @@ enum LatestExerciseGoals {
             quantity: $0.values["quantity"] == nil ? 1 : try $0.integer("quantity"))
         }, maximumObjects: WeightLimitPreference.read(database),
         backpackGrams: WeightLimitPreference.backpackGrams(database))
+      let loads: [AvailableLoad]
+      if exercise.barEnabled == true, let grams = try WeightLimitPreference.barGrams(database) {
+        loads = WeightInventory.barLoads(from: bagLoads, barGrams: grams)
+      } else {
+        loads = bagLoads
+      }
       // Capture the explicit choice once; later goal edits must not rewrite that decision.
       let payload = try database.query(
         "SELECT goal_payload FROM workout_goal_decisions WHERE exercise_id=?",
@@ -67,6 +75,7 @@ enum LatestExerciseGoals {
         var choiceDefinition = target
         choiceDefinition.setCount = chosen?.definition.setCount ?? target.setCount
         if let chosen, chosen.isCompatible(with: choiceDefinition),
+          chosen.load.usesBar == (target.barEnabled == true),
           chosen.load != baseline?.load
         {
           goal = chosen.averaged(to: target)

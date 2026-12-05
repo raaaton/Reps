@@ -21,6 +21,9 @@ public enum Progression {
         $0.element.number == $0.offset + 1 && $0.element.weightGrams >= 0
       })
     else { return missing }
+    if (previous.definition.barEnabled == true) != (target.barEnabled == true) {
+      return missing
+    }
     let reference = previous.sets.map(\.weightGrams).max() ?? 0
     func result(_ status: ProgressionStatus, _ next: AvailableLoad? = nil) -> ProgressionAssessment
     {
@@ -32,7 +35,7 @@ public enum Progression {
         ? $0.repetitions == nil && ($0.durationMS ?? 0) > 0
         : $0.durationMS == nil && ($0.repetitions ?? 0) > 0
     }
-    if let effort, (91...100).contains(effort), validSets,
+    if let effort, WorkoutRIR.shouldDecreaseLoad(effort), validSets,
       Set(previous.sets.map(\.weightGrams)).count == 1
     {
       guard
@@ -53,13 +56,13 @@ public enum Progression {
     case .repetitions:
       guard let maximum = target.maximumReps, let minimum = target.minimumReps,
         minimum > 0, maximum >= minimum,
-        let feeling = feelingTenths ?? previous.feelingTenths, (0...100).contains(feeling),
+        let feeling = feelingTenths ?? previous.feelingTenths, WorkoutRIR.isValidEffort(feeling),
         previous.sets.allSatisfy({ $0.durationMS == nil && ($0.repetitions ?? 0) > 0 })
       else { return missing }
       guard previous.sets.allSatisfy({ ($0.repetitions ?? 0) >= maximum }) else {
         return result(.maintain)
       }
-      guard feeling < 90 else { return result(.achieved) }
+      guard WorkoutRIR.canIncreaseLoad(feeling) else { return result(.achieved) }
       guard let next = choices.filter({ $0.grams > reference }).min(by: { $0.grams < $1.grams })
       else { return result(.noHeavierLoad) }
       return result(.increase, next)

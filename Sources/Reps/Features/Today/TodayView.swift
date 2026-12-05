@@ -145,7 +145,8 @@ struct TodayView: View {
     .onChange(of: store.isReady) { _, _ in openLinkedWorkout() }
     .onChange(of: store.workouts.active?.id) { _, _ in openLinkedWorkout() }
     .onChange(of: store.workouts.history) { _, _ in openLinkedWorkout() }
-    .onChange(of: store.isReady, initial: true) { _, _ in openWorkoutReminder() }
+    .onChange(of: workoutReminder, initial: true) { _, _ in openWorkoutReminder() }
+    .onChange(of: store.isReady) { _, _ in openWorkoutReminder() }
     .navigationDestination(item: $reminderDetail) { detail in
       switch detail {
       case .history(let id): WorkoutHistoryDetail(workoutID: id)

@@ -16,7 +16,7 @@ extension WorkoutExercise {
       durationSeconds: try row.optionalInteger("duration_seconds"), isEnabled: true,
       bodyWeightPercentage: try row.values["body_weight_percentage"].map { _ in
         try row.optionalInteger("body_weight_percentage")
-      } ?? nil)
+      } ?? nil, barEnabled: try row.barEnabled)
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='workout_variants'")).isEmpty
@@ -50,7 +50,7 @@ extension WorkoutExercise {
     }
     var exercise = WorkoutExercise(
       id: id, definition: definition, sets: sets,
-      feelingTenths: try row.optionalInteger("feeling_tenths"),
+      feelingTenths: try row.workoutEffort,
       setStartedAt: try row.optionalInteger("set_started_at"),
       setWeightGrams: try row.optionalInteger("set_weight_grams"),
       setEndedAt: try row.optionalInteger("set_ended_at"),
@@ -69,4 +69,22 @@ extension WorkoutExercise {
     return exercise
   }
 
+}
+
+extension SQLRow {
+  var barEnabled: Bool? {
+    get throws {
+      guard values["bar_enabled"] != nil else { return nil }
+      return try optionalInteger("bar_enabled").map { $0 == 1 }
+    }
+  }
+
+  var workoutEffort: Int? {
+    get throws {
+      if values["workout_rir"] != nil, let rir = try optionalInteger("workout_rir") {
+        return rir
+      }
+      return try optionalInteger("feeling_tenths")
+    }
+  }
 }

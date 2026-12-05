@@ -13,21 +13,12 @@ private struct HistoricalExerciseDraft: Identifiable {
   var originalDefinition: TrainingExercise? = nil
   var id: String { definition.id }
   var sets = [HistoricalSetDraft()]
-  var feeling = ""
-  var originalFeeling: Int? = nil
+  var effort: Int?
+  var originalEffort: Int?
 
   func entry(allowMissingFeeling: Bool) throws -> ManualWorkoutExercise {
-    let tenths: Int?
-    do {
-      tenths = allowMissingFeeling && feeling.isEmpty ? nil : try WorkoutFeeling.tenths(feeling)
-    } catch {
-      throw TrainingError.invalid(
-        "\(definition.name) : enter Feeling from 0 to 10 in 0.5 steps.")
-    }
-    if let tenths, tenths % 5 != 0, tenths != originalFeeling {
-      throw TrainingError.invalid(
-        "Enter Feeling in 0.5 steps. Older ratings are kept exactly unless you edit them."
-      )
+    guard effort != nil || allowMissingFeeling else {
+      throw TrainingError.invalid("Choose a reserve for \(definition.name).")
     }
     let performances = try sets.enumerated().map { index, set in
       let grams = try WorkoutWeight.grams(set.weight)
@@ -54,7 +45,7 @@ private struct HistoricalExerciseDraft: Identifiable {
     }
     return ManualWorkoutExercise(
       catalogueID: id, tracking: definition.tracking,
-      sets: performances, feelingTenths: tenths, variantID: definition.variantID)
+      sets: performances, feelingTenths: effort, variantID: definition.variantID)
   }
 }
 
@@ -92,8 +83,7 @@ struct ManualWorkoutEditor: View {
               performance: set.repetitions.map(String.init)
                 ?? WorkoutLabels.weight(set.durationMS ?? 0),
               weight: WorkoutLabels.weight(set.weightGrams), sourceID: set.id)
-          }, feeling: exercise.feelingTenths.map(WorkoutLabels.feeling) ?? "",
-          originalFeeling: exercise.feelingTenths)
+          }, effort: exercise.feelingTenths, originalEffort: exercise.feelingTenths)
       })
   }
 
@@ -116,12 +106,13 @@ struct ManualWorkoutEditor: View {
           Section("Completed Exercises") {
             ForEach($exercises) { $exercise in
               NavigationLink {
-                HistoricalExerciseEditor(exercise: $exercise)
+                HistoricalExerciseEditor(
+                  exercise: $exercise, allowsMissingEffort: original?.status == .cancelled)
               } label: {
                 VStack(alignment: .leading, spacing: 4) {
                   Text(exercise.definition.displayName).foregroundStyle(.primary)
                   Text(
-                    "\(exercise.sets.count) sets · \(exercise.feeling.isEmpty ? "Feeling needed" : "Feeling \(exercise.feeling)")"
+                    "\(exercise.sets.count) sets · \(exercise.effort.map { WorkoutLabels.effort($0, tracking: exercise.definition.tracking) } ?? "Reserve needed")"
                   )
                   .font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -144,7 +135,7 @@ struct ManualWorkoutEditor: View {
           }
           Section {
             Text(
-              "Open each exercise to enter repetitions or duration, added weight and Feeling."
+              "Open each exercise to enter repetitions or duration, added weight and reserve."
             )
             .foregroundStyle(.secondary)
           }
@@ -281,6 +272,7 @@ private struct HistoricalExercisePicker: View {
 private struct HistoricalExerciseEditor: View {
   @EnvironmentObject private var store: TrainingStore
   @Binding var exercise: HistoricalExerciseDraft
+  let allowsMissingEffort: Bool
   @State private var pendingProgression: TrainingExercise?
   @State private var progressionError: String?
   @FocusState private var focused: Bool
@@ -352,17 +344,11 @@ private struct HistoricalExerciseEditor: View {
         Text("Swipe left on a set to remove it from the draft.")
       }
       Section {
-        LabeledContent("Feeling / 10") {
-          TextField("From 0 to 10", text: $exercise.feeling)
-            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused($focused)
-            .accessibilityLabel("Feeling from 0 to 10, in 0.5 steps")
-        }
-      } header: {
-        Text("Feeling")
+        WorkoutEffortPicker(
+          tracking: exercise.definition.tracking, effort: $exercise.effort,
+          legacy: exercise.originalEffort, allowsEmpty: allowsMissingEffort)
       } footer: {
-        Text(
-          "0: no effort · 10: maximum effort. Enter Feeling in 0.5 steps, for example 7.5."
-        )
+        Text(WorkoutEffortPicker.prompt(for: exercise.definition.tracking))
       }
     }
     .confirmationDialog(
@@ -380,7 +366,7 @@ private struct HistoricalExerciseEditor: View {
       Button("Cancel", role: .cancel) { pendingProgression = nil }
     } message: {
       Text(
-        "Enter the results again for this metric. Sets, added weight and Feeling will be kept. Changes are stored only when you save the workout."
+        "Enter the results again for this metric. Sets, added weight and reserve will be kept. Changes are stored only when you save the workout."
       )
     }
     .alert(

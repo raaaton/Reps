@@ -53,30 +53,32 @@ extension RepsRepository {
       for (position, exercise) in definitions.enumerated() {
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL)",
           [
             .text(exerciseID), .text(id), .text(exercise.id), .text(exercise.name),
             .text(exercise.tracking.rawValue), .integer(exercise.setCount),
             exercise.minimumReps.sql, exercise.maximumReps.sql, exercise.durationSeconds.sql,
             .integer(position), exercise.bodyWeightPercentage.sql,
+            exercise.barEnabled == true ? .integer(1) : .null,
           ])
         try writeWorkoutVariant(exercise, occurrenceID: exerciseID)
         if var goal = schedule.goals[exercise.id] {
-          if let override = loadOverrides[exercise.id] { goal.load = override }
+          goal.load = loadOverrides[exercise.id] ?? snapshot.equipmentLoad(goal.load, for: exercise)
           guard goal.isCompatible(with: exercise) else {
             throw TrainingError.invalid(
               "The goal for \(exercise.name) has changed. Edit it before starting.")
           }
-          try validateLoad(goal.load, grams: goal.load.grams)
+          try validateLoad(goal.load, grams: goal.load.grams, for: exercise)
           try writeWorkoutGoal(goal, exerciseID: exerciseID)
-        } else if let override = loadOverrides[exercise.id],
-          let initial = GoalEngine.suggestion(
-            target: exercise, previous: nil, loads: [.bodyweight])?.goal
-        {
-          var goal = initial
-          goal.load = override
-          try validateLoad(override, grams: override.grams)
-          try writeWorkoutGoal(goal, exerciseID: exerciseID)
+        } else if loadOverrides[exercise.id] != nil || exercise.barEnabled == true {
+          let load =
+            loadOverrides[exercise.id] ?? snapshot.equipmentLoad(.bodyweight, for: exercise)
+          try validateLoad(load, grams: load.grams, for: exercise)
+          if let goal = GoalEngine.suggestion(
+            target: exercise, previous: nil, loads: [load])?.goal
+          {
+            try writeWorkoutGoal(goal, exerciseID: exerciseID)
+          }
         }
       }
       try freezeWorkoutSkills(schedule: schedule, workoutID: id, now: now)
@@ -165,7 +167,9 @@ extension RepsRepository {
       else { throw staleAction }
       try validateChronology(workout, now: now)
       if exercise.setStartedAt != nil { return }
-      if let load { try validateLoad(load, grams: weightGrams ?? load.grams) }
+      if let load {
+        try validateLoad(load, grams: weightGrams ?? load.grams, for: exercise.definition)
+      }
       if let weightGrams, weightGrams < 0 {
         throw TrainingError.invalid("Added weight cannot be negative.")
       }
@@ -270,7 +274,9 @@ extension RepsRepository {
     guard weightGrams >= 0 else {
       throw TrainingError.invalid("Added weight cannot be negative.")
     }
-    if exercise.setWeightGrams == nil, let load { try validateLoad(load, grams: weightGrams) }
+    if exercise.setWeightGrams == nil, let load {
+      try validateLoad(load, grams: weightGrams, for: exercise.definition)
+    }
     let duration: Int?
     let reps: Int?
     if exercise.definition.tracking == .repetitions {
@@ -324,16 +330,16 @@ extension RepsRepository {
     let workout = try readWorkout(id: workoutID)
     if workout.exercises.first(where: { $0.id == exerciseID })?.feelingTenths != nil { return }
     let exercise = try expectedExercise(workout, exerciseID)
-    guard workout.phase(at: now) == .feeling, (0...100).contains(tenths) else {
-      throw TrainingError.invalid("Complete the sets, then choose a Feeling from 0 to 10.")
+    guard workout.phase(at: now) == .feeling, WorkoutRIR.isValidEffort(tenths) else {
+      throw TrainingError.invalid("Complete the sets, then choose your reserve.")
     }
     guard now >= (exercise.sets.last?.completedAt ?? workout.startedAt) else {
       throw invalidClock
     }
     try validateChronology(workout, now: now)
     try database.execute(
-      "UPDATE workout_exercises SET feeling_tenths=? WHERE id=?",
-      [.integer(tenths), .text(exerciseID)])
+      "UPDATE workout_exercises SET feeling_tenths=?,workout_rir=? WHERE id=?",
+      [WorkoutRIR.legacySQL(tenths), WorkoutRIR.rirSQL(tenths), .text(exerciseID)])
     try markSkillAvailability(workoutID: workoutID, now: now)
     try completeWorkoutIfReady(id: workoutID, now: now)
   }
@@ -402,7 +408,7 @@ extension RepsRepository {
         let row = try database.query(
           """
           SELECT e.* FROM workout_exercises e JOIN workouts w ON e.workout_id=w.id
-          WHERE (e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?)) AND COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND w.status='completed' AND e.feeling_tenths IS NOT NULL AND w.id!=?
+          WHERE (e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?)) AND COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND w.status='completed' AND (e.feeling_tenths IS NOT NULL OR e.workout_rir IS NOT NULL) AND w.id!=?
           ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,e.position DESC LIMIT 1
           """,
           [

@@ -12,7 +12,7 @@ struct ProgressionResult: View {
           .foregroundStyle(.tint)
       }
     case .noLighterLoad:
-      Text("Feeling above 9. No lighter load available.").foregroundStyle(.secondary)
+      Text("No lighter load available.").foregroundStyle(.secondary)
     case .noHeavierLoad:
       Text("Goal reached. No heavier load available.").foregroundStyle(.secondary)
     case .achieved:
@@ -38,7 +38,7 @@ struct ProgressionRow: View {
       } else {
         ProgressionResult(
           assessment: Progression.assess(
-            target: target, previous: previous, loads: store.availableLoads))
+            target: target, previous: previous, loads: store.loads(for: target)))
       }
     }
     .font(.subheadline)

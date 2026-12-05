@@ -1,5 +1,14 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 5 December 2026 — reminders, reserve and bar 1.5.15 (137)
+
+SQLite schema 24, JSON v13 and CSV v5 retain previous effort and load records.
+492 XCTest cases (one skipped), 10 Swift Testing cases, 13 metadata checks,
+strict lint, native app/widget builds and bundle inspection passed. The USB
+helper installed build 137. Direct postflight verified the existing identity,
+signer, entitlements and cached certificate. Physical interaction checks remain
+pending. [Implementation and verification](exec-plans/2026-12-05-reminders-rir-bar.md)
+
 ## 28 November 2026 — workout load, stencils and reminders 1.5.12 (134)
 
 Training schema 23 and JSON v12 preserve body-weight contribution without

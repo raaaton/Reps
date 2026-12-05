@@ -22,9 +22,13 @@ public enum ReminderPolicy {
   public static func managed(_ id: String) -> Bool { id.hasPrefix("sport.local.") }
   public static func destination(identifier: String, kind: String?) -> ReminderDestination? {
     if identifier == testIdentifier, kind == nil { return .notifications }
-    if identifier == "sport.local.photos.monthly", kind == "photos" { return .photos }
-    if identifier.hasPrefix("sport.local.bodyweight."), kind == "bodyWeight" { return .bodyWeight }
-    if kind == "workout", let reminder = WorkoutReminder(identifier: identifier) {
+    if identifier == "sport.local.photos.monthly", kind == nil || kind == "photos" {
+      return .photos
+    }
+    if identifier.hasPrefix("sport.local.bodyweight."), kind == nil || kind == "bodyWeight" {
+      return .bodyWeight
+    }
+    if kind == nil || kind == "workout", let reminder = WorkoutReminder(identifier: identifier) {
       return .workout(reminder)
     }
     return nil

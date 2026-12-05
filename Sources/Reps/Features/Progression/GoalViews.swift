@@ -216,7 +216,7 @@ private struct GoalCustomizationView: View {
   var body: some View {
     Form {
       Section {
-        WeightSelectionRow(selection: $load)
+        WeightSelectionRow(selection: $load, exercise: context.exercise)
         if context.exercise.tracking == .repetitions {
           ForEach(reps.indices, id: \.self) { index in
             Stepper(
@@ -253,7 +253,7 @@ private struct GoalCustomizationView: View {
           )
         }
       }
-      if !store.isLoadAvailable(load) {
+      if !store.isLoadAvailable(load, for: context.exercise) {
         Section {
           Text(
             "This combination is unavailable. Choose a load before saving."
@@ -279,7 +279,8 @@ private struct GoalCustomizationView: View {
         RepsConfirmationButton(title: "Save") {
           save()
         }.labelStyle(.iconOnly).disabled(
-          saving || !store.isLoadAvailable(load) || context.exercise.setCount > 1000)
+          saving || !store.isLoadAvailable(load, for: context.exercise)
+            || context.exercise.setCount > 1000)
       }
     }
     .alert(

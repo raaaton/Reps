@@ -4,7 +4,7 @@ enum TrainingSchema {
   static func migrate(_ database: SQLiteDatabase) throws {
     try database.transaction {
       let version = try database.query("PRAGMA user_version").first?.integer("user_version") ?? 0
-      guard version <= 23 else { throw TrainingError.newerSchema }
+      guard version <= 24 else { throw TrainingError.newerSchema }
       if version == 0 {
         for statement in statements { try database.execute(statement) }
         try seed(database)
@@ -214,18 +214,29 @@ enum TrainingSchema {
       if version < 22 { try ExerciseVariantSchema.migrate(database) }
       if version < 23 {
         for table in ["exercises", "workout_exercises"] {
-          try addBodyWeightColumn(
+          try addIntegerColumn(
             "body_weight_percentage", constraint: "BETWEEN 0 AND 100", table: table,
             database: database)
         }
-        try addBodyWeightColumn(
+        try addIntegerColumn(
           "body_weight_load_grams", constraint: ">=0", table: "workout_sets", database: database)
         try database.execute("PRAGMA user_version=23")
+      }
+      if version < 24 {
+        for table in ["exercises", "workout_exercises"] {
+          try addIntegerColumn("bar_enabled", constraint: "=1", table: table, database: database)
+        }
+        try addIntegerColumn(
+          "workout_rir", constraint: "BETWEEN 1001 AND 1004", table: "workout_exercises",
+          database: database)
+        try addIntegerColumn(
+          "bar_weight_grams", constraint: ">0", table: "preferences", database: database)
+        try database.execute("PRAGMA user_version=24")
       }
     }
   }
 
-  private static func addBodyWeightColumn(
+  private static func addIntegerColumn(
     _ column: String, constraint: String, table: String, database: SQLiteDatabase
   ) throws {
     let columns = try database.query("PRAGMA table_info(\(table))").map { try $0.text("name") }

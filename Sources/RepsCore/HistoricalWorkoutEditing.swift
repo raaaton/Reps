@@ -91,7 +91,9 @@ extension RepsRepository {
           throw TrainingError.invalid(
             "A selected exercise is no longer available or its tracking mode changed.")
         }
-        guard entry.feelingTenths.map({ (0...100).contains($0) }) ?? (stored.status == .cancelled),
+        guard
+          entry.feelingTenths.map({ WorkoutRIR.isValidEffort($0) })
+            ?? (stored.status == .cancelled),
           !entry.sets.isEmpty || stored.status == .cancelled
         else {
           throw TrainingError.invalid(
@@ -133,18 +135,20 @@ extension RepsRepository {
         let exerciseID = prior?.id ?? UUID().uuidString
         let pending = prior.flatMap { entry.preservesDecision(for: $0) ? $0 : nil }
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(definition.setCount),
             definition.minimumReps.map(SQLValue.integer) ?? .null,
             definition.maximumReps.map(SQLValue.integer) ?? .null,
             definition.durationSeconds.map(SQLValue.integer) ?? .null, .integer(position),
-            entry.feelingTenths.map(SQLValue.integer) ?? .null,
+            WorkoutRIR.legacySQL(entry.feelingTenths),
             pending?.setStartedAt.map(SQLValue.integer) ?? .null,
             pending?.setWeightGrams.map(SQLValue.integer) ?? .null,
             pending?.setEndedAt.map(SQLValue.integer) ?? .null,
             try WeightInventory.encode(pending?.setComponents), definition.bodyWeightPercentage.sql,
+            (prior?.definition ?? definition).barEnabled == true ? .integer(1) : .null,
+            WorkoutRIR.rirSQL(entry.feelingTenths),
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         if let prior, definition.variantID == prior.definition.variantID, let goal = prior.goal {

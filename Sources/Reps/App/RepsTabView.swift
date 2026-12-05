@@ -10,6 +10,7 @@ struct RepsTabView: View {
   @State private var navigationRevisions: [Int: UUID] = [:]
   @State private var workoutReminder: WorkoutReminder?
   @State private var photoReminder: UUID?
+  @State private var testNotificationOpened = false
   @State private var settingsPath: [SettingsDestination] = []
   var body: some View {
     TabView(selection: $selection) {
@@ -37,7 +38,7 @@ struct RepsTabView: View {
 
       Tab("Settings", systemImage: "gearshape", value: 3) {
         NavigationStack(path: $settingsPath) {
-          SettingsView()
+          SettingsView(testNotificationOpened: testNotificationOpened)
         }
         .id(navigationRevisions[3])
         .labelStyle(RepsLabelStyle())
@@ -49,6 +50,9 @@ struct RepsTabView: View {
       selection = 0
       store.requestWorkoutLink(url)
     }
+    .onChange(of: settingsPath) { _, path in
+      if path.isEmpty { testNotificationOpened = false }
+    }
     .onChange(of: selection) { old, _ in
       if old == 2 {
         vault.leaveVault()
@@ -57,7 +61,7 @@ struct RepsTabView: View {
       }
     }
     .onChange(of: scenePhase, initial: true) { _, _ in openReminder() }
-    .onChange(of: reminders.navigationRequest) { _, _ in openReminder() }
+    .onChange(of: reminders.navigationRequest, initial: true) { _, _ in openReminder() }
   }
 
   private func openReminder() {
@@ -65,10 +69,8 @@ struct RepsTabView: View {
     let destination = request.destination
     let target = destination.tabIndex
     // A notification replaces the source presentation and starts from the target's root.
-    if selection != 2 || target != 2 {
-      navigationRevisions[selection] = request.id
-      navigationRevisions[target] = request.id
-    }
+    navigationRevisions[selection] = request.id
+    navigationRevisions[target] = request.id
     if case .workout(let occurrence) = destination {
       workoutReminder = occurrence
     } else {
@@ -77,7 +79,8 @@ struct RepsTabView: View {
     vault.lock()
     photoReminder = destination == .photos ? request.id : nil
     if selection == 3 || target == 3 {
-      settingsPath = destination == .notifications ? [.notifications] : []
+      testNotificationOpened = destination == .notifications
+      settingsPath = testNotificationOpened ? [.notifications] : []
     }
     if destination == .bodyWeight {
       store.requestBodyWeightEntry()

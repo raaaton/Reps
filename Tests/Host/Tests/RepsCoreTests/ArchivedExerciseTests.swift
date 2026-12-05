@@ -128,7 +128,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
     let migrated = try RepsRepository(path: path)
     let preserved = try await migrated.exportTraining(now: now)
     XCTAssertEqual(preserved.contents, original.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 23)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 24)
   }
 
   func testTransferRejectsDuplicateOverlappingAndMalformedArchives() async throws {

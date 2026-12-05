@@ -83,7 +83,8 @@ extension TrainingTransfer {
       for exercise in workout.exercises {
         try definition(exercise.definition)
         guard exercise.definition.isEnabled,
-          exercise.feelingTenths.map({ (0...100).contains($0) }) ?? (workout.status != .completed),
+          exercise.feelingTenths.map({ WorkoutRIR.isValidEffort($0) })
+            ?? (workout.status != .completed),
           workout.status != .completed || !exercise.sets.isEmpty
         else { throw invalid }
         if workout.status == .completed {
@@ -164,12 +165,18 @@ extension TrainingTransfer {
     for item in c.weightItems {
       try text(item.name)
       guard item.grams > 0, (1...1000).contains(item.quantity),
-        item.id != WeightInventory.bag.id
+        item.id != WeightInventory.bag.id, item.id != WeightInventory.barID
       else { throw invalid }
     }
-    _ = try WeightInventory.loads(
+    let bagLoads = try WeightInventory.loads(
       items: c.weightItems, maximumObjects: c.maximumWeightObjects,
       backpackGrams: c.backpackWeightGrams)
+    if let grams = c.barWeightGrams {
+      guard grams > 0, let highest = bagLoads.last?.grams, grams <= Int.max - highest
+      else { throw invalid }
+    } else if (c.exercises + c.archivedExercises).contains(where: { $0.barEnabled == true }) {
+      throw invalid
+    }
     guard Set(c.schedules.map(\.weekday)).count == c.schedules.count else { throw invalid }
     for schedule in c.schedules {
       try text(schedule.name)

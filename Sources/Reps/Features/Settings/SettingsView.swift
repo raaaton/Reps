@@ -4,6 +4,8 @@ enum SettingsDestination: Hashable { case notifications }
 
 struct SettingsView: View {
   @AppStorage(RepsHaptics.preferenceKey) private var hapticsEnabled = true
+  var testNotificationOpened = false
+
   var body: some View {
     List {
       Section("Training") {
@@ -78,7 +80,7 @@ struct SettingsView: View {
     .scrollBounceBehavior(.basedOnSize)
     .navigationDestination(for: SettingsDestination.self) { destination in
       switch destination {
-      case .notifications: NotificationsSettingsView()
+      case .notifications: NotificationsSettingsView(testOpened: testNotificationOpened)
       }
     }
   }

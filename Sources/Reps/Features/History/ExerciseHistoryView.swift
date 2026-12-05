@@ -67,7 +67,7 @@ struct ExerciseHistoryView: View {
             LabeledContent("Set \(set.number)", value: WorkoutLabels.performance(set))
           }
           if let feeling = record.exercise.feelingTenths {
-            LabeledContent("Feeling", value: "\(WorkoutLabels.feeling(feeling)) / 10")
+            RecordedEffortRow(code: feeling, tracking: record.exercise.definition.tracking)
           }
           if record.exercise.sets.isEmpty {
             Text("No Recorded Sets").foregroundStyle(.secondary)

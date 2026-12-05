@@ -11,7 +11,8 @@ extension RepsRepository {
   public func saveWeightItem(_ proposed: WeightItem) throws {
     var item = proposed
     item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !item.id.isEmpty, item.id != WeightInventory.bag.id, !item.name.isEmpty, item.grams > 0,
+    guard !item.id.isEmpty, item.id != WeightInventory.bag.id, item.id != WeightInventory.barID,
+      !item.name.isEmpty, item.grams > 0,
       (1...1000).contains(item.quantity)
     else {
       throw TrainingError.invalid(
@@ -21,9 +22,10 @@ extension RepsRepository {
     try database.transaction {
       var items = try readWeightItems().filter { $0.id != item.id }
       items.append(item)
-      _ = try WeightInventory.loads(
+      let loads = try WeightInventory.loads(
         items: items, maximumObjects: WeightLimitPreference.read(database),
         backpackGrams: WeightLimitPreference.backpackGrams(database))
+      try validateBarWeight(WeightLimitPreference.barGrams(database), bagLoads: loads)
       try database.execute(
         "INSERT INTO weight_items(id,name,grams,enabled,quantity) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,grams=excluded.grams,enabled=excluded.enabled,quantity=excluded.quantity",
         [
@@ -34,9 +36,10 @@ extension RepsRepository {
   }
   public func saveMaximumWeightObjects(_ maximum: Int) throws {
     try database.transaction {
-      _ = try WeightInventory.loads(
+      let loads = try WeightInventory.loads(
         items: readWeightItems(), maximumObjects: maximum,
         backpackGrams: WeightLimitPreference.backpackGrams(database))
+      try validateBarWeight(WeightLimitPreference.barGrams(database), bagLoads: loads)
       try database.execute(
         "UPDATE preferences SET maximum_weight_objects=? WHERE id=1", [.integer(maximum)])
     }
@@ -44,11 +47,32 @@ extension RepsRepository {
 
   public func saveBackpackWeight(grams: Int) throws {
     try database.transaction {
-      _ = try WeightInventory.loads(
+      let loads = try WeightInventory.loads(
         items: readWeightItems(),
         maximumObjects: WeightLimitPreference.read(database), backpackGrams: grams)
+      try validateBarWeight(WeightLimitPreference.barGrams(database), bagLoads: loads)
       try database.execute(
         "UPDATE preferences SET backpack_weight_grams=? WHERE id=1", [.integer(grams)])
+    }
+  }
+
+  public func saveBarWeight(grams: Int) throws {
+    try database.transaction { try writeBarWeight(grams: grams) }
+  }
+
+  func writeBarWeight(grams: Int) throws {
+    let loads = try WeightInventory.loads(
+      items: readWeightItems(), maximumObjects: WeightLimitPreference.read(database),
+      backpackGrams: WeightLimitPreference.backpackGrams(database))
+    try validateBarWeight(grams, bagLoads: loads)
+    try database.execute(
+      "UPDATE preferences SET bar_weight_grams=? WHERE id=1", [.integer(grams)])
+  }
+
+  private func validateBarWeight(_ grams: Int?, bagLoads: [AvailableLoad]) throws {
+    guard let grams else { return }
+    guard grams > 0, let highest = bagLoads.last?.grams, grams <= Int.max - highest else {
+      throw TrainingError.invalid("Enter a valid positive bar weight.")
     }
   }
 
@@ -57,12 +81,15 @@ extension RepsRepository {
       try database.execute("DELETE FROM weight_items WHERE id=?", [.text(id)])
     }
   }
-  func validateLoad(_ load: AvailableLoad, grams: Int) throws {
+  func validateLoad(_ load: AvailableLoad, grams: Int, for exercise: TrainingExercise? = nil) throws
+  {
     guard load.grams == grams,
+      exercise.map({ load.usesBar == ($0.barEnabled == true) }) ?? true,
       WeightInventory.isAvailable(
         load, items: try readWeightItems(),
         maximumObjects: try WeightLimitPreference.read(database),
-        backpackGrams: try WeightLimitPreference.backpackGrams(database)
+        backpackGrams: try WeightLimitPreference.backpackGrams(database),
+        barGrams: try WeightLimitPreference.barGrams(database)
       )
     else {
       throw TrainingError.invalid(
@@ -73,6 +100,14 @@ extension RepsRepository {
 
 // Older migrations also compute goals before the preference column is introduced.
 enum WeightLimitPreference {
+  static func barGrams(_ database: SQLiteDatabase) throws -> Int? {
+    guard let row = try database.query("SELECT * FROM preferences WHERE id=1").first else {
+      throw TrainingError.storage
+    }
+    guard row.values["bar_weight_grams"] != nil else { return nil }
+    return try row.optionalInteger("bar_weight_grams")
+  }
+
   static func backpackGrams(_ database: SQLiteDatabase) throws -> Int {
     guard let row = try database.query("SELECT * FROM preferences WHERE id=1").first else {
       throw TrainingError.storage

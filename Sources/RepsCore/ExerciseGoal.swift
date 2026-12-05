@@ -140,6 +140,7 @@ public enum GoalEngine {
     guard previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking,
+      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       (1...1000).contains(target.setCount), !previous.sets.isEmpty,
       previous.sets.count == previous.definition.setCount, previous.feelingTenths != nil,
       previous.sets.enumerated().allSatisfy({
@@ -158,6 +159,7 @@ public enum GoalEngine {
       guard let available = loads.first(where: { $0.grams == grams }) else { return nil }
       load = available
     }
+    guard load.usesBar == (target.barEnabled == true) else { return nil }
     var sourceDefinition = target
     sourceDefinition.setCount = selected.count
     let source: ExerciseGoal
@@ -186,6 +188,7 @@ public enum GoalEngine {
     guard previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking,
+      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       previous.definition.setCount == target.setCount,
       previous.definition.minimumReps == target.minimumReps,
       previous.definition.maximumReps == target.maximumReps,
@@ -227,6 +230,7 @@ public enum GoalEngine {
     {
       return GoalSuggestion(goal: goal, reason: .keep, source: previous)
     }
+    let minimumLoad = loads.min(by: { $0.grams < $1.grams }) ?? .bodyweight
     let assessment = Progression.assess(target: target, previous: previous, loads: loads)
     if assessment.status == .decrease, let load = assessment.nextLoad, let previous,
       var goal = matchingGoal(target: target, previous: previous, loads: loads, proposedLoad: load)
@@ -239,20 +243,21 @@ public enum GoalEngine {
       {
         return GoalSuggestion(goal: goal, reason: .duration, source: previous)
       }
-      return result(.bodyweight, nil, .duration)
+      return result(minimumLoad, nil, .duration)
     }
     guard let minimum = target.minimumReps, let maximum = target.maximumReps else { return nil }
     let baseline = Array(repeating: minimum, count: target.setCount)
     guard let previous, previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking, previous.definition.minimumReps == minimum,
+      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       previous.definition.maximumReps == maximum, previous.sets.count == target.setCount,
-      let feeling = previous.feelingTenths, (0...100).contains(feeling),
+      let feeling = previous.feelingTenths, WorkoutRIR.isValidEffort(feeling),
       previous.sets.enumerated().allSatisfy({
         $0.element.number == $0.offset + 1 && ($0.element.repetitions ?? 0) > 0
           && $0.element.durationMS == nil && $0.element.weightGrams >= 0
       })
-    else { return result(.bodyweight, baseline, .initial) }
+    else { return result(minimumLoad, baseline, .initial) }
     if assessment.status == .increase, let load = assessment.nextLoad {
       return result(load, baseline, .increaseLoad)
     }
@@ -261,7 +266,7 @@ public enum GoalEngine {
       let load = loads.first(where: { $0.grams == grams })
     else { return nil }
     var reps = previous.sets.map { $0.repetitions ?? minimum }
-    if feeling < 80, let lowest = reps.min(), lowest < maximum,
+    if WorkoutRIR.canIncreaseReps(feeling), let lowest = reps.min(), lowest < maximum,
       let index = reps.firstIndex(of: lowest)
     {
       reps[index] += 1

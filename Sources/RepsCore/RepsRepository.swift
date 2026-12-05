@@ -134,7 +134,7 @@ public actor RepsRepository {
     }
   }
 
-  public func saveExercise(_ proposed: TrainingExercise) throws {
+  public func saveExercise(_ proposed: TrainingExercise, newBarWeight: Int? = nil) throws {
     let exercise = try proposed.validated()
     try database.transaction {
       var snapshot = try readSnapshot()
@@ -154,22 +154,29 @@ public actor RepsRepository {
           "This is the last exercise in an enabled workout. Edit or disable that workout in Workouts first."
         )
       }
+      if exercise.barEnabled == true {
+        if let newBarWeight { try writeBarWeight(grams: newBarWeight) }
+        guard try WeightLimitPreference.barGrams(database) != nil else {
+          throw TrainingError.invalid("Enter the bar weight before enabling it.")
+        }
+      }
       let values: [SQLValue] = [
         .text(exercise.name), .text(exercise.tracking.rawValue), .integer(exercise.setCount),
         exercise.minimumReps.map(SQLValue.integer) ?? .null,
         exercise.maximumReps.map(SQLValue.integer) ?? .null,
         exercise.durationSeconds.map(SQLValue.integer) ?? .null,
-        .integer(exercise.isEnabled ? 1 : 0), exercise.bodyWeightPercentage.sql, .text(exercise.id),
+        .integer(exercise.isEnabled ? 1 : 0), exercise.bodyWeightPercentage.sql,
+        exercise.barEnabled == true ? .integer(1) : .null, .text(exercise.id),
       ]
       if try database.query("SELECT id FROM exercises WHERE id=?", [.text(exercise.id)]).isEmpty {
         try database.execute(
           """
-          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,id,position)
-          VALUES(?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
+          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,bar_enabled,id,position)
+          VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
           """, values)
       } else {
         try database.execute(
-          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=? WHERE id=?",
+          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=?,bar_enabled=? WHERE id=?",
           values)
       }
       var base =
@@ -268,7 +275,8 @@ public actor RepsRepository {
       skills: try readSkills(), skillProgress: try readSkillProgress(),
       maximumWeightObjects: try rest.integer("maximum_weight_objects"),
       backpackWeightGrams: try rest.integer("backpack_weight_grams"),
-      archivedExercises: try readArchivedExercises())
+      archivedExercises: try readArchivedExercises(),
+      barWeightGrams: try rest.optionalInteger("bar_weight_grams"))
     snapshot.variants = try readVariants()
     snapshot.variantGoals = try database.query(
       "SELECT * FROM variant_goals ORDER BY variant_id,schedule_id"

@@ -1,5 +1,11 @@
 # Reps — Product Specification
 
+5 December 2026 amendment: record repetitions in reserve after each exercise.
+The ranges are Failure, 0–2, 3–5, and 6+. Timed efforts use a qualitative time
+reserve. Retain prior Feeling scores. A bar may be enabled per exercise using
+a shared editable mass. Each added load includes the bar once, on its own or
+with the selected backpack composition. Completed sets retain their weights.
+
 6 November 2026 amendment: explicit Archive preserves exercises and results in
 Progress → Archived Exercises, including definitions with no history. All required
 repetition sets must reach their maximum and Feeling must be strictly below 9 before
@@ -29,7 +35,7 @@ The application must allow the user to:
 * record sets, repetitions and timed exercises
 * use a rest timer
 * record added weight
-* record perceived effort from 0 to 10
+* record reserve after each exercise
 * review historical performances
 * manage the user's available weighted objects
 * follow a weekly workout schedule
@@ -92,9 +98,8 @@ A completed set may contain:
 * repetitions
 * duration
 * added weight
-* perceived effort
 
-A completed exercise contains its ordered sets.
+A completed exercise contains its ordered sets and a reserve rating after the final set.
 
 A completed workout contains its ordered exercises.
 
@@ -151,7 +156,7 @@ Each performance should display:
 * sets
 * repetitions or time
 * added weight
-* perceived effort
+* Per-exercise reserve is recorded after the final set.
 
 The exercise history should make progression easy to understand without requiring a spreadsheet.
 

@@ -29,7 +29,7 @@ extension RepsRepository {
     -> WorkoutExercise?
   {
     try database.query(
-      "SELECT e.* FROM workout_exercises e JOIN workouts w ON e.workout_id=w.id WHERE (e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?)) AND COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND w.status='completed' AND e.feeling_tenths IS NOT NULL AND w.id!=? AND (? IS NULL OR w.schedule_id=? OR w.schedule_id='manual') AND (? IS NULL OR e.set_count=?) ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,e.position DESC LIMIT 1",
+      "SELECT e.* FROM workout_exercises e JOIN workouts w ON e.workout_id=w.id WHERE (e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?)) AND COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND w.status='completed' AND (e.feeling_tenths IS NOT NULL OR e.workout_rir IS NOT NULL) AND w.id!=? AND (? IS NULL OR w.schedule_id=? OR w.schedule_id='manual') AND (? IS NULL OR e.set_count=?) ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,e.position DESC LIMIT 1",
       [
         .text(exerciseID), .text(exerciseID), .text(exerciseID),
         .text(variantID ?? ExerciseVariant.baseID(for: exerciseID)),
@@ -96,9 +96,10 @@ extension RepsRepository {
     }
     let goal =
       (!isBase || exercise.id != parentID) ? storedGoal?.assigned(to: exercise) : storedGoal
-    let loads = try WeightInventory.loads(
+    let bagLoads = try WeightInventory.loads(
       items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
       backpackGrams: snapshot.backpackWeightGrams)
+    let loads = snapshot.loads(bagLoads, for: exercise)
     let previous = try readLatestPerformance(
       exerciseID: exerciseID, variantID: exercise.variantID)
     return GoalContext(
@@ -106,9 +107,10 @@ extension RepsRepository {
       suggestion: GoalEngine.suggestion(target: exercise, previous: previous, loads: loads),
       isAvailable: goal.map {
         $0.isCompatible(with: exercise)
+          && $0.load.usesBar == (exercise.barEnabled == true)
           && WeightInventory.isAvailable(
             $0.load, items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
-            backpackGrams: snapshot.backpackWeightGrams)
+            backpackGrams: snapshot.backpackWeightGrams, barGrams: snapshot.barWeightGrams)
       } ?? true,
       scheduleID: schedule?.id)
   }
@@ -212,7 +214,7 @@ extension RepsRepository {
       throw TrainingError.invalid("This exercise is no longer current.")
     }
     guard workout.status == .active, workout.phase(at: now) == .feeling,
-      exercise.feelingTenths == nil, (0...100).contains(feelingTenths)
+      exercise.feelingTenths == nil, WorkoutRIR.isValidEffort(feelingTenths)
     else {
       throw TrainingError.invalid("This exercise is no longer waiting for Feeling.")
     }
@@ -224,9 +226,10 @@ extension RepsRepository {
     else { return nil }
     target.setCount = schedule.setCounts[exercise.definition.id] ?? target.setCount
     guard target == exercise.definition else { return nil }
-    let loads = try WeightInventory.loads(
+    let bagLoads = try WeightInventory.loads(
       items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
       backpackGrams: snapshot.backpackWeightGrams)
+    let loads = snapshot.loads(bagLoads, for: target)
     let rated = WorkoutExercise(
       id: exercise.id, definition: exercise.definition, sets: exercise.sets,
       feelingTenths: feelingTenths, setStartedAt: exercise.setStartedAt,
@@ -280,7 +283,7 @@ extension RepsRepository {
     guard goal.isCompatible(with: context.exercise), context.adopted == original else {
       throw TrainingError.invalid("The goal or exercise has changed. Open its details again.")
     }
-    try validateLoad(goal.load, grams: goal.load.grams)
+    try validateLoad(goal.load, grams: goal.load.grams, for: context.exercise)
     try storeGoal(goal, scheduleID: context.scheduleID)
   }
 

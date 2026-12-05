@@ -127,6 +127,7 @@ struct ExerciseEditor: View {
   @State private var maximum: String
   @State private var duration: String
   @State private var bodyWeightPercentage: String
+  @State private var newBarWeight = ""
   @State private var saving = false
   @State private var error: String?
   let isNew: Bool
@@ -157,6 +158,29 @@ struct ExerciseEditor: View {
         Text(
           "Uses the weigh-in closest to each workout date. Applies to existing history and all progressions."
         )
+      }
+      Section {
+        Toggle(
+          "Use Bar", systemImage: "dumbbell",
+          isOn: Binding(
+            get: { draft.barEnabled == true }, set: { draft.barEnabled = $0 ? true : nil }))
+        if draft.barEnabled == true {
+          if let grams = barWeight {
+            LabeledContent("Bar Weight", value: "\(WorkoutLabels.weight(grams)) kg")
+          } else {
+            LabeledContent("Bar Weight (kg)") {
+              TextField("Required", text: $newBarWeight)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .accessibilityLabel("Bar weight in kilograms")
+            }
+          }
+        }
+      } footer: {
+        if draft.barEnabled == true {
+          Text(
+            "The bar's weight is included in this exercise. Edit the shared weight in Added Weight."
+          )
+        }
       }
       if !isNew {
         Section("Progressions") {
@@ -223,9 +247,21 @@ struct ExerciseEditor: View {
     }
   }
 
+  private var barWeight: Int? {
+    guard case .ready(let snapshot) = store.phase else { return nil }
+    return snapshot.barWeightGrams
+  }
+
   private func save() {
     do {
       var exercise = draft
+      var grams: Int?
+      if exercise.barEnabled == true, barWeight == nil {
+        guard let value = try? WorkoutWeight.grams(newBarWeight), value > 0 else {
+          throw TrainingError.invalid("Enter a positive bar weight in kilograms.")
+        }
+        grams = value
+      }
       let percentage = bodyWeightPercentage.trimmingCharacters(in: .whitespacesAndNewlines)
       guard let value = Int(percentage.isEmpty ? "0" : percentage), (0...100).contains(value) else {
         throw TrainingError.invalid("Enter a body weight percentage from 0 to 100.")
@@ -255,7 +291,7 @@ struct ExerciseEditor: View {
       Task {
         defer { saving = false }
         do {
-          try await store.saveExercise(validated)
+          try await store.saveExercise(validated, newBarWeight: grams)
           dismiss()
         } catch { self.error = error.localizedDescription }
       }

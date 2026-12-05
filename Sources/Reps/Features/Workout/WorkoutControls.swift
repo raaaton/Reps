@@ -15,6 +15,15 @@ struct ActiveSetForm: View {
   @State private var error: String?
   @FocusState.Binding var focused: WorkoutInputField?
 
+  private var frozenLoad: AvailableLoad? {
+    guard let grams = exercise.setWeightGrams else { return nil }
+    return AvailableLoad(grams: grams, components: exercise.setComponents ?? [])
+  }
+
+  private var canSaveLoad: Bool {
+    frozenLoad != nil || store.isLoadAvailable(load, for: exercise.definition)
+  }
+
   var body: some View {
     Group {
       Section {
@@ -27,7 +36,11 @@ struct ActiveSetForm: View {
               .accessibilityLabel("Repetitions Completed")
           }
         }
-        WeightSelectionRow(selection: $load)
+        if let frozenLoad {
+          LabeledContent("Added Weight", value: "\(WorkoutLabels.weight(frozenLoad.grams)) kg")
+        } else {
+          WeightSelectionRow(selection: $load, exercise: exercise.definition)
+        }
         if let previousSet {
           LabeledContent("Last Time", value: WorkoutLabels.performance(previousSet)).font(
             .subheadline
@@ -39,7 +52,7 @@ struct ActiveSetForm: View {
           LabeledContent("Target for This Set", value: "\(target) repetitions").foregroundStyle(
             .secondary)
         }
-        if !store.isLoadAvailable(load) {
+        if !canSaveLoad {
           Text("This combination has changed. Choose the load you used.").font(.subheadline)
             .foregroundStyle(.secondary)
         }
@@ -68,20 +81,27 @@ struct ActiveSetForm: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .disabled(
-          saving || !store.isLoadAvailable(load)
+          saving || !canSaveLoad
             || (exercise.definition.tracking == .repetitions && repetitions.isEmpty
               && WorkoutInputDefaults.repetitionTarget(for: exercise) == nil)
         )
       } footer: {
         Text(
-          exercise.setEndedAt != nil
-            ? "Timer stopped. Enter the added weight, then save the set. 0 kg means bodyweight."
-            : "0 kg means bodyweight.")
+          frozenLoad != nil
+            ? "Save the timed set at the recorded load."
+            : exercise.setEndedAt != nil
+              ? "Choose the added weight, then save the set."
+              : exercise.definition.barEnabled == true
+                ? "The added weight includes the bar."
+                : "0 kg means bodyweight.")
       }
       .disabled(saving)
       .task {
         if !initialized {
-          load = WorkoutInputDefaults.load(for: exercise, available: store.availableLoads)
+          load =
+            frozenLoad
+            ?? WorkoutInputDefaults.load(
+              for: exercise, available: store.loads(for: exercise.definition))
           initialized = true
         }
         do {
@@ -110,7 +130,8 @@ struct ActiveSetForm: View {
     Task {
       defer { saving = false }
       do {
-        let grams = load.grams
+        let selected = frozenLoad ?? load
+        let grams = selected.grams
         let reps: Int?
         if exercise.definition.tracking == .repetitions {
           guard let parsed = confirmedReps ?? Int(repetitions), parsed > 0 else {
@@ -121,7 +142,8 @@ struct ActiveSetForm: View {
           reps = nil
         }
         try await store.recordSet(
-          workout: workout, exercise: exercise, repetitions: reps, weightGrams: grams, load: load)
+          workout: workout, exercise: exercise, repetitions: reps, weightGrams: grams,
+          load: selected)
       } catch { self.error = error.localizedDescription }
     }
   }
@@ -184,11 +206,11 @@ struct RestControls: View {
   }
 }
 
-struct FeelingForm: View {
+struct WorkoutEffortForm: View {
   @EnvironmentObject private var store: TrainingStore
   let workout: WorkoutSession
   let exercise: WorkoutExercise
-  @State private var feeling = 5.0
+  @State private var effort: Int?
   @State private var saving = false
   @State private var error: String?
 
@@ -198,34 +220,26 @@ struct FeelingForm: View {
   var body: some View {
     Group {
       Section {
-        LabeledContent(
-          "Perceived effort", value: "\(WorkoutLabels.feeling(Int((feeling * 10).rounded()))) / 10")
-        Slider(value: $feeling, in: 0...10, step: 0.5) {
-          Text("Feeling")
-        } minimumValueLabel: {
-          Text("0")
-        } maximumValueLabel: {
-          Text("10")
+        WorkoutEffortPicker(tracking: exercise.definition.tracking, effort: $effort)
+        if let effort {
+          ProgressionResult(
+            assessment: Progression.assess(
+              target: exercise.definition, previous: exercise,
+              loads: store.loads(for: exercise.definition), feelingTenths: effort)
+          )
+          .font(.subheadline)
         }
-        .accessibilityValue(WorkoutLabels.feeling(Int((feeling * 10).rounded())))
-        ProgressionResult(
-          assessment: Progression.assess(
-            target: exercise.definition, previous: exercise, loads: store.availableLoads,
-            feelingTenths: Int((feeling * 10).rounded()))
-        )
-        .font(.subheadline)
-      } header: {
-        Text("Feeling")
+      } footer: {
+        Text(WorkoutEffortPicker.prompt(for: exercise.definition.tracking))
       }
       .disabled(saving)
       Section {
         Button {
-          guard !saving else { return }
+          guard !saving, let tenths = effort else { return }
           saving = true
           Task {
             defer { saving = false }
             do {
-              let tenths = Int((feeling * 10).rounded())
               if let proposal = try await store.exerciseLoadGoalDecision(
                 workout: workout, exercise: exercise, tenths: tenths)
               {
@@ -250,10 +264,8 @@ struct FeelingForm: View {
         .repsProminentButton().controlSize(.large)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-      } footer: {
-        Text("0: no effort · 10: maximum effort.")
       }
-      .disabled(saving)
+      .disabled(saving || effort == nil)
       .repsConfirmation(
         "Update Next Workout Goal?", isPresented: $showDecision, presenting: decision
       ) { captured in
@@ -267,7 +279,7 @@ struct FeelingForm: View {
         )
       }
       .alert(
-        "Feeling Not Saved",
+        "Reserve Not Saved",
         isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
       ) {
         Button("OK", role: .cancel) { error = nil }
@@ -306,7 +318,7 @@ struct PreviousPerformanceRow: View {
           LabeledContent("Set \(set.number)", value: WorkoutLabels.performance(set))
         }
         if let feeling = performance.feelingTenths {
-          LabeledContent("Feeling", value: "\(WorkoutLabels.feeling(feeling)) / 10")
+          RecordedEffortRow(code: feeling, tracking: performance.definition.tracking)
         }
       } else if let error {
         Text(error).foregroundStyle(.secondary)

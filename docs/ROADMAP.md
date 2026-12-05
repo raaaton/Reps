@@ -1,5 +1,12 @@
 # Reps — jalons natifs
 
+## 5 December 2026 — notification navigation, RIR and bar
+
+Reps 1.5.15 (137) is installed on iPhone. The update routes reminder taps,
+records reserve after each exercise, and includes the shared bar weight only
+for exercises where Use Bar is enabled. The physical checks are tracked in
+the [ExecPlan](exec-plans/2026-12-05-reminders-rir-bar.md).
+
 Local follow-up1.5.3(122): complete the movie index within the encrypted stream to preserve independently cropped ends without reencoding.419host tests,13metadata checks, strict lint, native build/metadata/bundle inspection and independent review pass. Installed iPhone122passes all four native cropped fixtures with2ms duration agreement and exact first/middle/last-frame hashes, plus the full encrypted video probe. The owner confirms both new original videos import successfully; public release remains120. See [the current plan](exec-plans/2026-10-25-trimmed-video-tail.md).
 
 Published version consolidation: the original-file video-import correction is version1.5.3(120). Intermediate1.5.4–1.5.7 names below record local diagnostic builds; they are not separate published changes.

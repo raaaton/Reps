@@ -125,15 +125,25 @@ private final class RepsReminderDelegate: NSObject, UNUserNotificationCenterDele
     ReminderPolicy.presents(notification.request.identifier) ? [.banner, .list] : []
   }
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+  ) {
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
+      completionHandler()
+      return
+    }
     let request = response.notification.request
     guard
       let destination = ReminderPolicy.destination(
         identifier: request.identifier, kind: request.content.userInfo["kind"] as? String)
-    else { return }
-    await LocalReminderCoordinator.shared.route(destination)
+    else {
+      completionHandler()
+      return
+    }
+    Task { @MainActor in
+      LocalReminderCoordinator.shared.route(destination)
+      completionHandler()
+    }
   }
 }
 

@@ -9,6 +9,8 @@ struct NotificationsSettingsView: View {
   @State private var error: String?
   @State private var testScheduled = false
   @State private var showingBodyWeightReminder = false
+  var testOpened = false
+
   var body: some View {
     TrainingContent { snapshot in
       Form {
@@ -109,8 +111,10 @@ struct NotificationsSettingsView: View {
             }
           }
           if testScheduled {
-            Text("Test scheduled. Lock your iPhone now.")
+            Text("Test scheduled. Tap it when it appears to return here.")
               .foregroundStyle(.secondary)
+          } else if testOpened {
+            Label("Test Notification Opened", systemImage: "checkmark.circle")
           }
         } footer: {
           Text("Sends one notification after 10 seconds, using your iOS notification settings.")

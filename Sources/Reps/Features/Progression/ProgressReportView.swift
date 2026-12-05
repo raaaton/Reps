@@ -13,6 +13,10 @@ struct ProgressFactLabel: View {
     case .effortLower(let previous, let current):
       Text(
         "Reported effort: \(WorkoutLabels.feeling(previous)) → \(WorkoutLabels.feeling(current))")
+    case .reserveHigher(let previous, let current, let tracking):
+      Text(
+        "\(WorkoutLabels.reserveTitle(tracking)): \(WorkoutLabels.reserve(previous, tracking: tracking)) → \(WorkoutLabels.reserve(current, tracking: tracking))"
+      )
     case .loadChanged(let previous, let current):
       Text(
         "Load used: \(WorkoutLabels.displayedLoad(previous)) → \(WorkoutLabels.displayedLoad(current)) kg"

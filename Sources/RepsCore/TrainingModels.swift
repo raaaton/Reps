@@ -16,11 +16,12 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
   public var isEnabled: Bool
   public var variant: ExerciseVariant? = nil
   public var bodyWeightPercentage: Int? = nil
+  public var barEnabled: Bool? = nil
 
   public init(
     id: String, name: String, tracking: TrackingMode, setCount: Int,
     minimumReps: Int?, maximumReps: Int?, durationSeconds: Int?, isEnabled: Bool,
-    bodyWeightPercentage: Int? = nil
+    bodyWeightPercentage: Int? = nil, barEnabled: Bool? = nil
   ) {
     self.id = id
     self.name = name
@@ -31,6 +32,7 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
     self.durationSeconds = durationSeconds
     self.isEnabled = isEnabled
     self.bodyWeightPercentage = bodyWeightPercentage
+    self.barEnabled = barEnabled
   }
 
   public func validated() throws -> Self {
@@ -136,6 +138,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
   public var stretchingEnabled: Bool = true
   public var maximumWeightObjects: Int = 10
   public var backpackWeightGrams: Int = 3000
+  public var barWeightGrams: Int?
   public var skills: [SkillDefinition] = []
   public var skillProgress: [SkillProgress] = []
 
@@ -144,7 +147,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     weightItems: [WeightItem] = [], goals: [ExerciseGoal] = [], stretchingEnabled: Bool = true,
     skills: [SkillDefinition] = [], skillProgress: [SkillProgress] = [],
     maximumWeightObjects: Int = 10, backpackWeightGrams: Int = 3000,
-    archivedExercises: [TrainingExercise] = []
+    archivedExercises: [TrainingExercise] = [], barWeightGrams: Int? = nil
   ) {
     self.exercises = exercises
     self.archivedExercises = archivedExercises
@@ -155,6 +158,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     self.stretchingEnabled = stretchingEnabled
     self.maximumWeightObjects = maximumWeightObjects
     self.backpackWeightGrams = backpackWeightGrams
+    self.barWeightGrams = barWeightGrams
     self.skills = skills
     self.skillProgress = skillProgress
   }
@@ -163,7 +167,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     case exercises, archivedExercises, variants, variantGoals, identityAliases,
       completedExerciseMerges, schedules, restSeconds, weightItems, goals,
       stretchingEnabled, skills,
-      skillProgress, maximumWeightObjects, backpackWeightGrams
+      skillProgress, maximumWeightObjects, backpackWeightGrams, barWeightGrams
   }
 
   public init(from decoder: Decoder) throws {
@@ -188,9 +192,26 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     backpackWeightGrams =
       c.contains(.backpackWeightGrams)
       ? try c.decode(Int.self, forKey: .backpackWeightGrams) : 3000
+    barWeightGrams = try c.decodeIfPresent(Int.self, forKey: .barWeightGrams)
     skills =
       try c.decodeIfPresent([SkillDefinition].self, forKey: .skills) ?? SkillCatalogue.definitions
     skillProgress = try c.decodeIfPresent([SkillProgress].self, forKey: .skillProgress) ?? []
+  }
+
+  public func equipmentLoad(_ load: AvailableLoad, for exercise: TrainingExercise) -> AvailableLoad
+  {
+    let oldBar = load.components.first { $0.id == WeightInventory.barID }
+    let base = AvailableLoad(
+      grams: load.grams - (oldBar?.grams ?? 0),
+      components: load.components.filter { $0.id != WeightInventory.barID })
+    guard exercise.barEnabled == true, let barWeightGrams else { return base }
+    return WeightInventory.barLoads(from: [base], barGrams: barWeightGrams).first ?? load
+  }
+
+  public func loads(_ bagLoads: [AvailableLoad], for exercise: TrainingExercise) -> [AvailableLoad]
+  {
+    guard exercise.barEnabled == true, let barWeightGrams else { return bagLoads }
+    return WeightInventory.barLoads(from: bagLoads, barGrams: barWeightGrams)
   }
 
   public func exercises(for schedule: TrainingSchedule) -> [TrainingExercise] {

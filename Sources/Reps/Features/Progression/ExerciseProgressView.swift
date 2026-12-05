@@ -172,7 +172,8 @@ struct ExerciseProgressView: View {
               LabeledContent("Set \(set.number)", value: WorkoutLabels.performance(set))
             }
             if let feeling = selected.performance.exercise.feelingTenths {
-              LabeledContent("Feeling", value: "\(WorkoutLabels.feeling(feeling)) / 10")
+              RecordedEffortRow(
+                code: feeling, tracking: selected.performance.exercise.definition.tracking)
             }
             NavigationLink("Open Workout") {
               WorkoutHistoryDetail(workoutID: selected.workoutID)

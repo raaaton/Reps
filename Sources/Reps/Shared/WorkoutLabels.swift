@@ -82,6 +82,27 @@ enum WorkoutLabels {
     return "\(result) · \(displayedLoad(grams)) \(unit)"
   }
 
+  static func reserveTitle(_ tracking: TrackingMode) -> String {
+    tracking == .repetitions ? "RIR" : "Time in Reserve"
+  }
+
+  static func reserve(_ rir: WorkoutRIR, tracking: TrackingMode) -> String {
+    switch (rir, tracking) {
+    case (.failure, _): "Failure"
+    case (.zeroToTwo, .repetitions): "0–2"
+    case (.threeToFive, .repetitions): "3–5"
+    case (.sixOrMore, .repetitions): "6+"
+    case (.zeroToTwo, .duration): "A Little"
+    case (.threeToFive, .duration): "Some"
+    case (.sixOrMore, .duration): "Plenty"
+    }
+  }
+
+  static func effort(_ code: Int, tracking: TrackingMode) -> String {
+    if let rir = WorkoutRIR(rawValue: code) { return reserve(rir, tracking: tracking) }
+    return "\(feeling(code)) / 10"
+  }
+
   static func feeling(_ tenths: Int) -> String {
     (Double(tenths) / 10).formatted(.number.precision(.fractionLength(1)))
   }

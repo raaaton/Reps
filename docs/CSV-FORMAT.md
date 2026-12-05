@@ -1,5 +1,19 @@
 # Données d’entraînement — CSV Reps et archive JSON
 
+## RIR et barre — CSV v5 et JSON v13
+
+Le CSV v5 ajoute la colonne finale `bar_enabled`. Elle contient `1` pour un
+exercice avec barre, et reste vide sinon. Le champ `feeling` contient
+`rir-failure`, `rir-0-2`, `rir-3-5` ou `rir-6-plus` pour les nouveaux relevés.
+Les anciennes notes restent décimales. Le composant `base-bar` dans
+`components_json` conserve le poids de la barre utilisé pour la série. Les CSV
+v1 à v4 restent lisibles.
+
+Le JSON v13 ajoute les champs facultatifs `barEnabled` par exercice et
+`barWeightGrams` dans la configuration. Les codes 1001 à 1004 du champ
+`feelingTenths` correspondent aux quatre choix dans l’ordre ci-dessus. Les
+valeurs de 0 à 100 représentent toujours les anciennes notes au dixième.
+
 ## Charge de poids corporel — CSV v4 et JSON v12
 
 Le CSV v4 ajoute `body_weight_percentage` sur les lignes d’exercice et de série,

@@ -103,7 +103,7 @@ extension RepsRepository {
           throw TrainingError.invalid(
             "An exercise was deleted or its tracking mode changed. Check your entry.")
         }
-        guard !entry.sets.isEmpty, entry.feelingTenths.map({ (0...100).contains($0) }) == true
+        guard !entry.sets.isEmpty, entry.feelingTenths.map({ WorkoutRIR.isValidEffort($0) }) == true
         else {
           throw TrainingError.invalid(
             "Add at least one set and a Feeling from 0 to 10 for each exercise.")
@@ -132,14 +132,17 @@ extension RepsRepository {
         let definition = definitions[position]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(entry.sets.count),
             definition.minimumReps.map(SQLValue.integer) ?? .null,
             definition.maximumReps.map(SQLValue.integer) ?? .null,
             definition.durationSeconds.map(SQLValue.integer) ?? .null,
-            .integer(position), entry.feelingTenths.sql, definition.bodyWeightPercentage.sql,
+            .integer(position), WorkoutRIR.legacySQL(entry.feelingTenths),
+            definition.bodyWeightPercentage.sql,
+            definition.barEnabled == true ? .integer(1) : .null,
+            WorkoutRIR.rirSQL(entry.feelingTenths),
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         let bodyWeight = try bodyWeightLoad(

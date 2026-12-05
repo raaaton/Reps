@@ -231,7 +231,7 @@ struct WorkoutSummaryList: View {
             }
           }
           if let feeling = exercise.feelingTenths {
-            LabeledContent("Feeling", value: "\(WorkoutLabels.feeling(feeling)) / 10")
+            RecordedEffortRow(code: feeling, tracking: exercise.definition.tracking)
           }
         }
       }

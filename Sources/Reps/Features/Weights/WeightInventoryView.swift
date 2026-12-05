@@ -8,6 +8,7 @@ struct WeightInventoryView: View {
   @State private var busy = false
   @State private var editingMaximum = false
   @State private var editingBackpack = false
+  @State private var editingBar = false
   @State private var error: String?
   var body: some View {
     TrainingContent { snapshot in
@@ -18,6 +19,14 @@ struct WeightInventoryView: View {
           } label: {
             LabeledContent(
               "Backpack", value: "\(WorkoutLabels.weight(snapshot.backpackWeightGrams)) kg")
+          }.buttonStyle(.plain)
+          Button {
+            editingBar = true
+          } label: {
+            LabeledContent(
+              "Bar",
+              value: snapshot.barWeightGrams.map { "\(WorkoutLabels.weight($0)) kg" }
+                ?? "Set Weight")
           }.buttonStyle(.plain)
           Button {
             editingMaximum = true
@@ -84,7 +93,14 @@ struct WeightInventoryView: View {
       }
       .sheet(item: $editing) { WeightItemEditor(item: $0) }
       .sheet(isPresented: $editingBackpack) {
-        BackpackWeightEditor(grams: snapshot.backpackWeightGrams)
+        EquipmentWeightEditor(title: "Backpack", grams: snapshot.backpackWeightGrams) {
+          try await store.saveBackpackWeight(grams: $0)
+        }
+      }
+      .sheet(isPresented: $editingBar) {
+        EquipmentWeightEditor(title: "Bar", grams: snapshot.barWeightGrams) {
+          try await store.saveBarWeight(grams: $0)
+        }
       }
       .sheet(isPresented: $editingMaximum) {
         MaximumWeightObjectsEditor(maximum: snapshot.maximumWeightObjects)

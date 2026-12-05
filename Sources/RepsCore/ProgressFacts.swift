@@ -4,6 +4,7 @@ public enum ProgressFact: Equatable, Sendable {
   case repetitionsAdded(Int, grams: Int)
   case durationAdded(Int, grams: Int)
   case effortLower(from: Int, to: Int)
+  case reserveHigher(from: WorkoutRIR, to: WorkoutRIR, tracking: TrackingMode)
   case loadChanged(from: Int, to: Int)
 }
 public enum ProgressFacts {
@@ -14,6 +15,7 @@ public enum ProgressFacts {
       current.definition.parentExerciseID == previous.definition.parentExerciseID,
       current.definition.variantID == previous.definition.variantID,
       current.definition.tracking == previous.definition.tracking,
+      (current.definition.barEnabled == true) == (previous.definition.barEnabled == true),
       current.sets.count == previous.sets.count, !current.sets.isEmpty,
       current.sets.count == current.definition.setCount,
       previous.sets.count == previous.definition.setCount,
@@ -57,10 +59,18 @@ public enum ProgressFacts {
           : .durationAdded(count - oldCount, grams: weight))
     }
     if count >= oldCount, let feeling = current.feelingTenths,
-      let previousFeeling = previous.feelingTenths,
-      (0...100).contains(feeling), (0...100).contains(previousFeeling), feeling < previousFeeling
+      let previousFeeling = previous.feelingTenths
     {
-      facts.append(.effortLower(from: previousFeeling, to: feeling))
+      if let reserve = WorkoutRIR(rawValue: feeling),
+        let oldReserve = WorkoutRIR(rawValue: previousFeeling), reserve.code > oldReserve.code
+      {
+        facts.append(
+          .reserveHigher(from: oldReserve, to: reserve, tracking: current.definition.tracking))
+      } else if (0...100).contains(feeling), (0...100).contains(previousFeeling),
+        feeling < previousFeeling
+      {
+        facts.append(.effortLower(from: previousFeeling, to: feeling))
+      }
     }
     return facts
   }

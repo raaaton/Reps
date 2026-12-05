@@ -1,15 +1,21 @@
 import RepsCore
 import SwiftUI
 
-struct BackpackWeightEditor: View {
-  @EnvironmentObject private var store: TrainingStore
+struct EquipmentWeightEditor: View {
   @Environment(\.dismiss) private var dismiss
   @State private var value: String
   @State private var saving = false
   @State private var error: String?
   @FocusState private var focused: Bool
 
-  init(grams: Int) { _value = State(initialValue: WorkoutLabels.weight(grams)) }
+  let title: String
+  let saveWeight: (Int) async throws -> Void
+
+  init(title: String, grams: Int?, saveWeight: @escaping (Int) async throws -> Void) {
+    self.title = title
+    self.saveWeight = saveWeight
+    _value = State(initialValue: grams.map(WorkoutLabels.weight) ?? "")
+  }
 
   private var grams: Int? {
     guard let grams = try? WorkoutWeight.grams(value), grams > 0 else { return nil }
@@ -21,14 +27,14 @@ struct BackpackWeightEditor: View {
       Form {
         Section {
           LabeledContent("Weight (kg)") {
-            TextField("3", text: $value).keyboardType(.decimalPad)
+            TextField("Required", text: $value).keyboardType(.decimalPad)
               .multilineTextAlignment(.trailing).focused($focused)
-              .accessibilityLabel("Backpack weight in kilograms")
+              .accessibilityLabel("\(title) weight in kilograms")
           }
         }
       }
       .disabled(saving)
-      .navigationTitle("Backpack").navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
       .interactiveDismissDisabled(saving)
       .scrollDismissesKeyboard(.interactively)
       .toolbar {
@@ -67,7 +73,7 @@ struct BackpackWeightEditor: View {
     Task {
       defer { saving = false }
       do {
-        try await store.saveBackpackWeight(grams: grams)
+        try await saveWeight(grams)
         dismiss()
       } catch { self.error = error.localizedDescription }
     }

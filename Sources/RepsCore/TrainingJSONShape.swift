@@ -5,7 +5,8 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasBodyWeightLoad = archiveVersion == 12
+    let hasRIRAndBar = archiveVersion == 13
+    let hasBodyWeightLoad = archiveVersion == 12 || hasRIRAndBar
     let hasVariants = archiveVersion == 11 || hasBodyWeightLoad
     let hasArchives = archiveVersion == 10 || hasVariants
     let hasBackpack = archiveVersion == 9 || hasArchives
@@ -37,7 +38,8 @@ extension TrainingTransfer {
           "id", "name", "tracking", "setCount", "minimumReps", "maximumReps", "durationSeconds",
           "isEnabled",
         ] + (hasVariants ? ["variant"] : [])
-          + (hasBodyWeightLoad ? ["bodyWeightPercentage"] : []))
+          + (hasBodyWeightLoad ? ["bodyWeightPercentage"] : [])
+          + (hasRIRAndBar ? ["barEnabled"] : []))
       if let raw = value["variant"], !(raw is NSNull) { try variant(raw) }
     }
     func components(_ raw: Any?) throws {
@@ -70,6 +72,7 @@ extension TrainingTransfer {
         + (hasSkills ? ["skills", "skillProgress"] : [])
         + (hasMaximum ? ["maximumWeightObjects"] : [])
         + (hasBackpack ? ["backpackWeightGrams"] : [])
+        + (hasRIRAndBar ? ["barWeightGrams"] : [])
         + (hasArchives ? ["archivedExercises"] : [])
         + (hasVariants
           ? ["variants", "variantGoals", "identityAliases", "completedExerciseMerges"] : []))
@@ -169,6 +172,9 @@ extension TrainingTransfer {
             "id", "definition", "sets", "feelingTenths", "setStartedAt", "setWeightGrams",
             "setEndedAt", "setComponents", "goal", "variantSelectionLocked",
           ])
+        if !hasRIRAndBar, let effort = e["feelingTenths"] as? Int, !(0...100).contains(effort) {
+          throw invalid
+        }
         try definition(e["definition"] ?? NSNull())
         try components(e["setComponents"])
         try goal(e["goal"])

@@ -53,6 +53,7 @@ public struct AvailableLoad: Identifiable, Codable, Equatable, Sendable {
   public let grams: Int
   public let components: [LoadComponent]
   public var id: Int { grams }
+  public var usesBar: Bool { components.contains { $0.id == WeightInventory.barID } }
   public init(grams: Int, components: [LoadComponent]) {
     self.grams = grams
     self.components = components
@@ -62,6 +63,18 @@ public struct AvailableLoad: Identifiable, Codable, Equatable, Sendable {
 
 public enum WeightInventory {
   public static let bag = LoadComponent(id: "base-bag", name: "Sac", grams: 3000)
+  public static let barID = "base-bar"
+
+  public static func barLoads(from loads: [AvailableLoad], barGrams: Int) -> [AvailableLoad] {
+    guard barGrams > 0 else { return [] }
+    let bar = LoadComponent(id: barID, name: "Bar", grams: barGrams)
+    return loads.compactMap { load in
+      let (grams, overflow) = load.grams.addingReportingOverflow(barGrams)
+      guard !overflow, !load.usesBar else { return nil }
+      return AvailableLoad(grams: grams, components: [bar] + load.components)
+    }
+  }
+
   public static let defaultMaximumObjects = 10
 
   public static func loads(items: [WeightItem], maximumObjects: Int = 10, backpackGrams: Int = 3000)
@@ -123,10 +136,22 @@ public enum WeightInventory {
   // Feasibility is independent of the preferred composition for the same total.
   // This preserves exact saved choices while applying the cap to future selections.
   public static func isAvailable(
-    _ load: AvailableLoad, items: [WeightItem], maximumObjects: Int = 10, backpackGrams: Int = 3000
+    _ load: AvailableLoad, items: [WeightItem], maximumObjects: Int = 10,
+    backpackGrams: Int = 3000, barGrams: Int? = nil
   ) -> Bool {
     guard (1...1000).contains(maximumObjects), backpackGrams > 0 else { return false }
     let bag = LoadComponent(id: Self.bag.id, name: Self.bag.name, grams: backpackGrams)
+    if load.usesBar {
+      guard let barGrams, barGrams > 0, load.grams >= barGrams,
+        load.components.filter({ $0.id == barID }) == [
+          LoadComponent(id: barID, name: "Bar", grams: barGrams)
+        ]
+      else { return false }
+      return isAvailable(
+        AvailableLoad(
+          grams: load.grams - barGrams, components: load.components.filter { $0.id != barID }),
+        items: items, maximumObjects: maximumObjects, backpackGrams: backpackGrams)
+    }
     if load.grams == 0 { return load.components.isEmpty }
     guard load.grams >= bag.grams else { return false }
     var seen = Set<String>()
@@ -158,12 +183,14 @@ public enum WeightInventory {
   // would lose loads made from several small items. Validation keeps using loads().
   public static func spacedLoads(
     _ loads: [AvailableLoad], retaining selected: AvailableLoad? = nil, items: [WeightItem]? = nil,
-    maximumObjects: Int = 10, backpackGrams: Int = 3000
+    maximumObjects: Int = 10, backpackGrams: Int = 3000, barGrams: Int? = nil
   ) -> [AvailableLoad] {
     // Give fewer physical copies priority BEFORE resolving nearby total weights.
     var candidates: [(load: AvailableLoad, objects: Int)] = []
     for load in loads where load.grams >= 0 {
-      let count = load.components.filter { $0.id != bag.id }.reduce(0) { $0 + $1.quantity }
+      let count = load.components.filter { $0.id != bag.id && $0.id != barID }.reduce(0) {
+        $0 + $1.quantity
+      }
       candidates.append((load, count))
     }
     candidates.sort { lhs, rhs in
@@ -190,7 +217,8 @@ public enum WeightInventory {
     if let selected,
       items.map({
         isAvailable(
-          selected, items: $0, maximumObjects: maximumObjects, backpackGrams: backpackGrams)
+          selected, items: $0, maximumObjects: maximumObjects, backpackGrams: backpackGrams,
+          barGrams: barGrams)
       })
         ?? loads.contains(selected),
       !result.contains(where: { $0.grams == selected.grams })

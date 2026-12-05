@@ -16,7 +16,7 @@ struct TimedSetPreparation: View {
   var body: some View {
     Group {
       Section {
-        WeightSelectionRow(selection: $load)
+        WeightSelectionRow(selection: $load, exercise: exercise.definition)
         if let previousSet {
           LabeledContent("Last Time", value: WorkoutLabels.performance(previousSet)).font(
             .subheadline
@@ -26,14 +26,17 @@ struct TimedSetPreparation: View {
           LabeledContent("Target for This Set", value: "\(WorkoutLabels.seconds(target)) s")
             .foregroundStyle(.secondary)
         }
-        if !store.isLoadAvailable(load) {
+        if !store.isLoadAvailable(load, for: exercise.definition) {
           Text("This combination has changed. Choose your added weight.").foregroundStyle(
             .secondary)
         }
       } header: {
         Text("Set \(exercise.sets.count + 1) of \(exercise.definition.setCount)")
       } footer: {
-        Text("Choose added weight before starting. 0 kg means bodyweight.")
+        Text(
+          exercise.definition.barEnabled == true
+            ? "Choose added weight before starting. The total includes the bar."
+            : "Choose added weight before starting. 0 kg means bodyweight.")
       }
       Section {
         Button {
@@ -55,14 +58,15 @@ struct TimedSetPreparation: View {
         }
         .repsProminentButton().controlSize(.large)
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
-        .disabled(!store.isLoadAvailable(load))
+        .disabled(!store.isLoadAvailable(load, for: exercise.definition))
       } footer: {
         Text("A 3-second countdown comes before timing starts.")
       }
     }
     .task {
       if !initialized {
-        load = WorkoutInputDefaults.load(for: exercise, available: store.availableLoads)
+        load = WorkoutInputDefaults.load(
+          for: exercise, available: store.loads(for: exercise.definition))
         initialized = true
       }
       do {

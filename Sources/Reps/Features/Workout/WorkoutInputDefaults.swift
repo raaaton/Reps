@@ -10,7 +10,7 @@ enum WorkoutInputDefaults {
       return available.first { $0.grams == last.weightGrams }
         ?? AvailableLoad(grams: last.weightGrams, components: [])
     }
-    return exercise.goal?.load ?? .bodyweight
+    return exercise.goal?.load ?? available.first ?? .bodyweight
   }
   static func repetitionTarget(for exercise: WorkoutExercise) -> Int? {
     let index = exercise.sets.count

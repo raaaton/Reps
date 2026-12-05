@@ -4,6 +4,7 @@ import SwiftUI
 struct WeightSelectionRow: View {
   @EnvironmentObject private var store: TrainingStore
   @Binding var selection: AvailableLoad
+  let exercise: TrainingExercise
   @State private var choosing = false
   var body: some View {
     Button {
@@ -24,7 +25,7 @@ struct WeightSelectionRow: View {
     .accessibilityValue("\(WorkoutLabels.weight(selection.grams)) kilograms")
     .sheet(isPresented: $choosing) {
       LoadPicker(
-        loads: store.loadChoices(retaining: selection),
+        loads: store.loadChoices(retaining: selection, for: exercise),
         selected: selection
       ) { selection = $0 }
     }

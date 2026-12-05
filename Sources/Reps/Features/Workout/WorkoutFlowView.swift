@@ -85,7 +85,9 @@ private struct WorkoutPreparationView: View {
           if let first = snapshot.exercises(for: schedule).first {
             WorkoutSupportPreview(
               first: first, goal: schedule.goals[first.id],
-              override: overrides[first.id], restSeconds: snapshot.restSeconds,
+              override: overrides[first.id]
+                ?? store.equipmentLoad(schedule.goals[first.id]?.load ?? .bodyweight, for: first),
+              restSeconds: snapshot.restSeconds,
               stretchingEnabled: snapshot.stretchingEnabled,
               stretch: $stretch, stretchSeconds: $stretchSeconds)
           }
@@ -270,7 +272,8 @@ struct WorkoutSessionView: View {
                   }
                 }
               case .feeling:
-                FeelingForm(workout: session, exercise: exercise).id(exercise.definition.variantID)
+                WorkoutEffortForm(workout: session, exercise: exercise).id(
+                  exercise.definition.variantID)
               case .skills, .support, .completed, .cancelled: EmptyView()
               }
               WorkoutVariantPicker(workout: session, exercise: exercise)

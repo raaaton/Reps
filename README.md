@@ -1,3 +1,15 @@
+## Notification taps, reserve and bar loads — 1.5.15 (137)
+
+A reminder opens its workout, the locked photo vault, or a new body-weight
+entry. The test notification opens Settings → Notifications and confirms the tap.
+New exercise ratings use RIR. Timed exercises ask how much longer the hold could
+have lasted. History preserves previous Feeling scores.
+
+Turn on **Use Bar** in Settings → Exercises for each exercise that uses it. Set
+the bar weight on first use and edit it in Settings → Added Weight → Bar. The
+bar is included in recorded loads, whether used alone or with a loaded backpack.
+[Implementation and verification](docs/exec-plans/2026-12-05-reminders-rir-bar.md)
+
 ## Body weight in workout history — 1.5.13 (135)
 
 Reps applies the current exercise percentage to past and new performances using
