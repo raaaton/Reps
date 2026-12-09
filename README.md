@@ -133,7 +133,7 @@ Plan your workouts, prepare your added weight, follow each set, rest with Dynami
 
 ## Download
 
-The latest published IPA, Reps 1.5.3 (120), is available from [Releases](https://github.com/raaaton/Reps/releases/latest). Reps is the new name of Sport. Local build 1.5.3 (122) is installed on the owner's iPhone and completes the encrypted movie index so the visible end of cropped videos is respected without reencoding. Four native cropped-video regressions, including reordered frames and HEVC, pass precise duration and exact decoded-frame checks. The owner confirms both additional original videos now import without errors. Detailed import errors and strict validation remain. The release also includes the previously delivered correction keeping deletion swipe backgrounds red. Delivery and verification are tracked in [the current plan](docs/exec-plans/2026-10-25-trimmed-video-tail.md). Historical release binaries retain the display name they were built with.
+Download the latest IPA from [GitHub Releases](https://github.com/raaaton/Reps/releases/latest). Reps was originally named Sport. Historical release binaries retain the display name they were built with.
 
 Public IPAs are built locally on Linux in **Release** configuration and distributed **unsigned**. Sign the IPA with your own Apple account and a compatible sideloading tool before installing it. Downloading the file alone does not install the app. No personal development certificate or provisioning profile is included.
 

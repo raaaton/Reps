@@ -17,6 +17,10 @@ app/widget build and inspection passed. USB installation stopped at Apple
 provisioning HTTP 409 `ENTITY_ERROR`, “There are no current IOS devices on this
 team matching the provided device IDs.” Postflight verified 1.5.11 (133) remains
 installed with the existing identity, capabilities and certificate.
+The subsequent retry used the standard USB helper with a temporary user-space
+usbmuxd after the system daemon crashed. Installation and verification reached
+100%. The phone reports 1.5.12 (134) under the original installed identity with
+a validated profile. Physical app behavior remains to be checked.
 [Implementation and verification](exec-plans/2026-11-28-workout-load-stencil-reminder-routes.md)
 
 ## 21 November 2026 — historical progression editor 1.5.11 (133)

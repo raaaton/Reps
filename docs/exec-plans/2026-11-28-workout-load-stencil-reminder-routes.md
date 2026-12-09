@@ -30,7 +30,7 @@ settings for the test reminder. Existing reminder identifiers remain supported.
 - [x] Add vault stencil selection and reminder routing, with focused regressions.
 - [x] Run host tests, strict lint, metadata checks, and native xtool builds and inspection.
 - [x] Review the combined diff and verify the existing device identity.
-- [ ] Install through the standard USB helper after the Apple provisioning issue is resolved.
+- [x] Install through the standard USB helper.
 - [ ] Check photo capture, the load editor and notification taps on iPhone.
 
 ## Progress
@@ -49,6 +49,14 @@ The standard USB helper reached Apple provisioning and exited 1 on HTTP 409
 provided device IDs.” Direct USB postflight confirmed 1.5.11 (133) is still
 installed with the same effective identity, signer and entitlements. The cached
 certificate fingerprint is unchanged. No provisioning workaround was attempted.
+
+After reconnecting the phone, installation through the usual system USB daemon
+was interrupted by its `free(): invalid pointer` crash. The standard USB helper
+then succeeded using a temporary unprivileged usbmuxd built from upstream
+revision `78a75a31` in a private runtime directory. Signing, installation and
+verification reached 100%. The iPhone reports 1.5.12 (134) with a validated
+profile under the original installed identifier. Its other Reps entry is still
+the 1.5.3 (120) placeholder. The temporary daemon stopped after verification.
 
 Physical checks pending delivery include opening each reminder with the app
 open, backgrounded, and terminated, tapping while a Progress sheet is open,
