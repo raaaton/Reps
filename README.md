@@ -1,3 +1,11 @@
+## Repeated exercises in workouts — 1.5.16 (138)
+
+In **Settings → Workouts → Add Exercises**, tap an exercise once per row
+you want to add. Set each row's progression and set count in the workout
+editor. Each row keeps its own position and can use a separate load during
+preparation. History retains separate recorded sets and effort for each row.
+[Implementation and verification](docs/exec-plans/2026-12-12-repeated-workout-exercises.md)
+
 ## Notification taps, reserve and bar loads — 1.5.15 (137)
 
 A reminder opens its workout, the locked photo vault, or a new body-weight

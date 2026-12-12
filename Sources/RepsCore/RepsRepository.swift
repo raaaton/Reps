@@ -45,9 +45,12 @@ public actor RepsRepository {
         throw TrainingError.invalid("Choose a valid reminder time.")
       }
       guard Set(schedule.exerciseIDs).count == schedule.exerciseIDs.count else {
-        throw TrainingError.invalid("An exercise can appear only once in a workout.")
+        throw TrainingError.invalid("Each workout row must have a unique identifier.")
       }
-      guard schedule.exerciseIDs.allSatisfy({ id in snapshot.definition(exerciseID: id) != nil })
+      guard (schedule.assignmentExerciseIDs ?? [:]).keys.allSatisfy(schedule.exerciseIDs.contains),
+        schedule.exerciseIDs.allSatisfy({ id in
+          snapshot.definition(exerciseID: schedule.exerciseID(for: id)) != nil
+        })
       else {
         throw TrainingError.invalid("A selected exercise no longer exists.")
       }
@@ -59,7 +62,8 @@ public actor RepsRepository {
         guard schedule.exerciseIDs.contains(id),
           snapshot.variants.contains(where: {
             $0.id == variantID
-              && $0.exerciseID == snapshot.definition(exerciseID: id)?.parentExerciseID
+              && $0.exerciseID
+                == snapshot.definition(exerciseID: schedule.exerciseID(for: id))?.parentExerciseID
               && (!$0.isArchived
                 || snapshot.schedules.first(where: { $0.id == schedule.id })?.variantIDs[id]
                   == variantID)
@@ -67,6 +71,11 @@ public actor RepsRepository {
         else { throw TrainingError.invalid("Choose an available progression.") }
       }
       let old = snapshot.schedules.first { $0.id == schedule.id }
+      for id in schedule.exerciseIDs where old?.exerciseIDs.contains(id) == true {
+        guard old?.exerciseID(for: id) == schedule.exerciseID(for: id) else {
+          throw TrainingError.invalid("Remove the old exercise row before replacing it.")
+        }
+      }
       guard schedule.setCounts.keys.allSatisfy({ schedule.exerciseIDs.contains($0) }),
         schedule.setCounts.values.allSatisfy({ (1...1000).contains($0) })
       else {
@@ -82,20 +91,20 @@ public actor RepsRepository {
           : "UPDATE schedules SET name=?,weekday=?,enabled=?,reminder_minutes=? WHERE id=?", values)
       var baseGoals: [String: ExerciseGoal] = [:]
       for assignment in try database.query(
-        "SELECT exercise_id,goal_payload FROM schedule_exercises WHERE schedule_id=?",
+        "SELECT assignment_id,goal_payload FROM schedule_exercises WHERE schedule_id=?",
         [.text(schedule.id)])
       {
         if let payload = try assignment.optionalText("goal_payload") {
-          baseGoals[try assignment.text("exercise_id")] = try ExerciseGoal.decode(payload)
+          baseGoals[try assignment.text("assignment_id")] = try ExerciseGoal.decode(payload)
         }
       }
       try database.execute(
         "DELETE FROM schedule_exercises WHERE schedule_id=?", [.text(schedule.id)])
       for (position, id) in schedule.exerciseIDs.enumerated() {
         try database.execute(
-          "INSERT INTO schedule_exercises(schedule_id,exercise_id,position,set_count,goal_payload) VALUES(?,?,?,?,?)",
+          "INSERT INTO schedule_exercises(schedule_id,assignment_id,exercise_id,position,set_count,goal_payload) VALUES(?,?,?,?,?,?)",
           [
-            .text(schedule.id), .text(id), .integer(position),
+            .text(schedule.id), .text(id), .text(schedule.exerciseID(for: id)), .integer(position),
             .integer(schedule.setCounts[id] ?? old?.setCounts[id] ?? 4),
             try baseGoals[id].map { goal in
               var definition = goal.definition
@@ -112,10 +121,14 @@ public actor RepsRepository {
         }
       }
       for item in snapshot.variantGoals where item.scheduleID == schedule.id {
-        if let slotID = schedule.exerciseIDs.first(where: {
-          (schedule.variantIDs[$0] ?? snapshot.definition(exerciseID: $0)?.variantID)
-            == item.variantID
-        }), let count = schedule.setCounts[slotID] {
+        let counts = schedule.exerciseIDs.compactMap { id -> Int? in
+          guard
+            snapshot.plannedExercise(in: schedule, assignmentID: id)?.variantID
+              == item.variantID
+          else { return nil }
+          return schedule.setCounts[id]
+        }
+        if let count = counts.max() {
           var target = item.goal.definition
           target.setCount = count
           try database.execute(
@@ -127,9 +140,12 @@ public actor RepsRepository {
         }
       }
       try writeScheduleSkills(schedule)
-      let added = Set(schedule.exerciseIDs).subtracting(old?.exerciseIDs ?? [])
+      let added = schedule.exerciseIDs.filter { !(old?.exerciseIDs.contains($0) ?? false) }
       if !added.isEmpty {
-        try LatestExerciseGoals.update(database, exerciseIDs: added, scheduleIDs: [schedule.id])
+        try LatestExerciseGoals.update(
+          database, exerciseIDs: Set(added.map(schedule.exerciseID(for:))),
+          scheduleIDs: [schedule.id],
+          assignmentIDs: Set(added))
       }
     }
   }
@@ -240,10 +256,10 @@ public actor RepsRepository {
       let id = try row.text("id")
       let assignments = try database.query(
         "SELECT * FROM schedule_exercises WHERE schedule_id=? ORDER BY position", [.text(id)])
-      let exerciseIDs = try assignments.map { try $0.text("exercise_id") }
+      let exerciseIDs = try assignments.map { try $0.text("assignment_id") }
       let setCounts = try Dictionary(
         uniqueKeysWithValues: assignments.map {
-          (try $0.text("exercise_id"), try $0.integer("set_count"))
+          (try $0.text("assignment_id"), try $0.integer("set_count"))
         })
       var goals: [String: ExerciseGoal] = [:]
       for assignment in assignments {
@@ -258,10 +274,19 @@ public actor RepsRepository {
         reminderMinutes: try row.optionalInteger("reminder_minutes"), exerciseIDs: exerciseIDs,
         setCounts: setCounts, goals: goals, skills: skillBlocks.blocks,
         skillPlacement: skillBlocks.placement)
+      for assignment in assignments {
+        let assignmentID = try assignment.text("assignment_id")
+        let exerciseID = try assignment.text("exercise_id")
+        if assignmentID != exerciseID {
+          var mapping = schedule.assignmentExerciseIDs ?? [:]
+          mapping[assignmentID] = exerciseID
+          schedule.assignmentExerciseIDs = mapping
+        }
+      }
       for selection in try database.query(
-        "SELECT exercise_id,variant_id FROM schedule_variants WHERE schedule_id=?", [.text(id)])
+        "SELECT assignment_id,variant_id FROM schedule_variants WHERE schedule_id=?", [.text(id)])
       {
-        schedule.variantIDs[try selection.text("exercise_id")] = try selection.text("variant_id")
+        schedule.variantIDs[try selection.text("assignment_id")] = try selection.text("variant_id")
       }
       schedule.baseGoals = goals
       return schedule
@@ -302,24 +327,16 @@ public actor RepsRepository {
     ).map { try $0.text("id") }
     for index in snapshot.schedules.indices {
       let schedule = snapshot.schedules[index]
-      for (id, variantID) in schedule.variantIDs {
-        guard var target = snapshot.definition(exerciseID: id, variantID: variantID) else {
+      for id in schedule.exerciseIDs {
+        guard let target = snapshot.plannedExercise(in: schedule, assignmentID: id) else {
           continue
         }
         let parentID = target.parentExerciseID
-        let baseID = ExerciseVariant.baseID(for: parentID)
-        // The canonical base's legacy cache remains authoritative, including stale
-        // goals that need review. Aliased slots resolve that base, never their old V cache.
-        if variantID == baseID && id == parentID { continue }
-        let goal: ExerciseGoal?
-        if variantID == baseID {
-          goal =
-            try schedule.baseGoals[parentID]
-            ?? variantGoal(variantID: variantID, scheduleID: schedule.id)
-        } else {
-          goal = try variantGoal(variantID: variantID, scheduleID: schedule.id)
-        }
-        target.setCount = schedule.setCounts[id] ?? target.setCount
+        let isBase = target.variantID == ExerciseVariant.baseID(for: parentID)
+        if isBase && target.id == parentID { continue }
+        let goal =
+          try (isBase ? schedule.baseGoals[parentID] : nil)
+          ?? variantGoal(variantID: target.variantID, scheduleID: schedule.id)
         snapshot.schedules[index].goals[id] = goal?.assigned(to: target)
       }
     }

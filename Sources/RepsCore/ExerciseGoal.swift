@@ -132,6 +132,7 @@ public struct GoalContext: Sendable {
   public let suggestion: GoalSuggestion?
   public let isAvailable: Bool
   public var scheduleID: String? = nil
+  public var assignmentID: String? = nil
 }
 public enum GoalEngine {
   public static func lastSessionGoal(

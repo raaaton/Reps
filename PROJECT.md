@@ -1,5 +1,10 @@
 # Reps — Product Specification
 
+12 December 2026 amendment
+
+A workout may repeat the same catalogue exercise. Each occurrence specifies
+its own progression and set count, and records its sets and effort separately.
+
 5 December 2026 amendment: record repetitions in reserve after each exercise.
 The ranges are Failure, 0–2, 3–5, and 6+. Timed efforts use a qualitative time
 reserve. Retain prior Feeling scores. A bar may be enabled per exercise using

@@ -1,7 +1,8 @@
 /// A future-workout assignment, independent of the progression being inspected.
 public struct ExerciseWorkoutTarget: Identifiable, Equatable, Sendable {
-  public var id: [String] { [schedule.id, exercise.id] }
+  public var id: [String] { [schedule.id, assignmentID] }
   public let schedule: TrainingSchedule
+  public let assignmentID: String
   public let exercise: TrainingExercise
   public let goal: ExerciseGoal?
 }
@@ -10,12 +11,11 @@ extension TrainingSnapshot {
   public func workoutTargets(for exercise: TrainingExercise) -> [ExerciseWorkoutTarget] {
     schedules.flatMap { schedule in
       schedule.exerciseIDs.compactMap { id in
-        guard var planned = definition(exerciseID: id, variantID: schedule.variantIDs[id]),
+        guard let planned = plannedExercise(in: schedule, assignmentID: id),
           planned.parentExerciseID == exercise.parentExerciseID
         else { return nil }
-        planned.setCount = schedule.setCounts[id] ?? planned.setCount
         return ExerciseWorkoutTarget(
-          schedule: schedule, exercise: planned, goal: schedule.goals[id])
+          schedule: schedule, assignmentID: id, exercise: planned, goal: schedule.goals[id])
       }
     }
   }

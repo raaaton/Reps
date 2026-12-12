@@ -1,5 +1,12 @@
 # Reps — jalons natifs
 
+## 12 December 2026 — repeated exercises, 1.5.16 (138)
+
+Each workout can include multiple rows for one exercise. Each row specifies its
+own progression and set count. Preparation and session recording track the rows
+independently. Physical iPhone acceptance remains pending.
+[Implementation and delivery](exec-plans/2026-12-12-repeated-workout-exercises.md)
+
 ## 5 December 2026 — notification navigation, RIR and bar
 
 Reps 1.5.15 (137) is installed on iPhone. The update routes reminder taps,

@@ -47,8 +47,11 @@ enum GoalReconciliation {
   }
 
   static func update(for exercise: TrainingExercise, database: SQLiteDatabase) throws {
+    let hasAssignments = try database.query("PRAGMA table_info(schedule_exercises)")
+      .contains { try $0.text("name") == "assignment_id" }
+    let key = hasAssignments ? "assignment_id" : "exercise_id"
     for row in try database.query(
-      "SELECT schedule_id,set_count,goal_payload FROM schedule_exercises WHERE exercise_id=? AND goal_payload IS NOT NULL",
+      "SELECT \(key) AS slot,schedule_id,set_count,goal_payload FROM schedule_exercises WHERE exercise_id=? AND goal_payload IS NOT NULL",
       [.text(exercise.id)])
     {
       let goal = try ExerciseGoal.decode(row.text("goal_payload"))
@@ -56,10 +59,10 @@ enum GoalReconciliation {
       target.setCount = try row.integer("set_count")
       if !goal.isCompatible(with: target) {
         try database.execute(
-          "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND exercise_id=?",
+          "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND \(key)=?",
           [
             try ExerciseGoal.encode(goal.reconciled(to: target)),
-            .text(try row.text("schedule_id")), .text(exercise.id),
+            .text(try row.text("schedule_id")), .text(try row.text("slot")),
           ])
       }
     }
@@ -84,7 +87,8 @@ extension TrainingSnapshot {
       for id in result.schedules[index].exerciseIDs {
         guard
           var target = definition(
-            exerciseID: id, variantID: result.schedules[index].variantIDs[id]),
+            exerciseID: result.schedules[index].exerciseID(for: id),
+            variantID: result.schedules[index].variantIDs[id]),
           let goal = result.schedules[index].goals[id]
         else { continue }
         target.setCount = result.schedules[index].setCounts[id] ?? target.setCount
@@ -95,7 +99,10 @@ extension TrainingSnapshot {
     }
     for index in result.schedules.indices {
       for (id, goal) in result.schedules[index].baseGoals {
-        guard var target = definition(exerciseID: id, variantID: ExerciseVariant.baseID(for: id))
+        guard
+          var target = definition(
+            exerciseID: result.schedules[index].exerciseID(for: id),
+            variantID: goal.definition.variantID)
         else { continue }
         target.setCount = result.schedules[index].setCounts[id] ?? target.setCount
         if !goal.isCompatible(with: target) {

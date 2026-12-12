@@ -249,10 +249,7 @@ struct ExerciseProgressView: View {
         let trained = records.first { !$0.exercise.sets.isEmpty }?.exercise.definition.variantID
         var assigned: String?
         if case .ready(let snapshot) = store.phase {
-          let schedule = snapshot.schedules.first { $0.exerciseIDs.contains(exercise.id) }
-          assigned = schedule.map {
-            $0.variantIDs[exercise.id] ?? ExerciseVariant.baseID(for: exercise.id)
-          }
+          assigned = snapshot.workoutTargets(for: exercise).first?.exercise.variantID
         }
         selectedVariantID = trained ?? assigned ?? exercise.variantID
         return

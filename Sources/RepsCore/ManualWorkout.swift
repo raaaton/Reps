@@ -29,6 +29,7 @@ public struct ManualWorkout: Sendable {
 
 public struct ManualWorkoutExercise: Sendable {
   public var catalogueID: String
+  public var occurrenceID: String?
   public var variantID: String? = nil
   public var tracking: TrackingMode
   public var sets: [ManualWorkoutSet]
@@ -36,10 +37,11 @@ public struct ManualWorkoutExercise: Sendable {
 
   public init(
     catalogueID: String, tracking: TrackingMode, sets: [ManualWorkoutSet], feelingTenths: Int?,
-    variantID: String? = nil
+    variantID: String? = nil, occurrenceID: String? = nil
   ) {
     self.catalogueID = catalogueID
     self.variantID = variantID
+    self.occurrenceID = occurrenceID
     self.tracking = tracking
     self.sets = sets
     self.feelingTenths = feelingTenths
@@ -132,7 +134,7 @@ extension RepsRepository {
         let definition = definitions[position]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(entry.sets.count),
@@ -142,7 +144,7 @@ extension RepsRepository {
             .integer(position), WorkoutRIR.legacySQL(entry.feelingTenths),
             definition.bodyWeightPercentage.sql,
             definition.barEnabled == true ? .integer(1) : .null,
-            WorkoutRIR.rirSQL(entry.feelingTenths),
+            WorkoutRIR.rirSQL(entry.feelingTenths), .null,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         let bodyWeight = try bodyWeightLoad(

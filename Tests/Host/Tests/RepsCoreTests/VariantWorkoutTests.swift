@@ -150,3 +150,112 @@ extension VariantWorkoutTests {
     } catch {}
   }
 }
+
+extension VariantWorkoutTests {
+  func testRepeatedExerciseRowsKeepTheirProgressionsThroughRecordingAndRestore() async throws {
+    let repository = try RepsRepository(path: ":memory:")
+    let now = 1_791_633_600_000
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+    let original = try await repository.snapshot()
+    let exercise = try XCTUnwrap(original.exercises.first { $0.id == "push-ups" })
+    var progression = ExerciseVariant.base(for: exercise)
+    progression.id = "decline-push-ups"
+    progression.name = "Decline"
+    progression.minimumReps = 3
+    progression.maximumReps = 6
+    try await repository.saveVariant(progression)
+    var schedule = try XCTUnwrap(original.schedules.first { $0.id == "push" })
+    schedule.weekday = TrainingSnapshot.isoWeekday(on: WorkoutClock.date(now), calendar: calendar)
+    schedule.removeAssignment("pike-push-ups")
+    schedule.setCounts[exercise.id] = 1
+    schedule.addExercise(exercise.id)
+    let secondID = try XCTUnwrap(schedule.exerciseIDs.last)
+    schedule.setCounts[secondID] = 2
+    schedule.variantIDs[secondID] = progression.id
+    try await repository.saveSchedule(schedule)
+    let snapshot = try await repository.snapshot()
+    let saved = try XCTUnwrap(snapshot.schedules.first { $0.id == schedule.id })
+    let rows = snapshot.workoutAssignments(for: saved)
+    XCTAssertEqual(rows.map(\.exercise.id), [exercise.id, exercise.id])
+    XCTAssertEqual(rows.map(\.exercise.variantID), [exercise.variantID, progression.id])
+    XCTAssertEqual(rows.map(\.exercise.setCount), [1, 2])
+
+    let variantGoal = ExerciseGoal(
+      definition: rows[1].exercise, load: .bodyweight, repetitions: [4, 5])
+    try await repository.saveGoal(
+      variantGoal, original: nil, scheduleID: saved.id, assignmentID: secondID)
+
+    let active = try await repository.startWorkout(
+      scheduleID: saved.id, now: now, calendar: calendar,
+      loadOverrides: [rows[0].assignmentID: .bodyweight])
+    XCTAssertEqual(active.exercises.map(\.assignmentID), [nil, secondID])
+    XCTAssertEqual(Set(active.exercises.map(\.id)).count, 2)
+    XCTAssertEqual(active.exercises[1].goal, variantGoal)
+    XCTAssertEqual(active.exercises[0].goal?.definition.variantID, exercise.variantID)
+
+    let first = active.exercises[0]
+    let second = active.exercises[1]
+    try await repository.beginSet(workoutID: active.id, exerciseID: first.id, number: 1, now: now)
+    try await repository.recordSet(
+      workoutID: active.id, exerciseID: first.id, number: 1, repetitions: 9, weightGrams: 0,
+      now: now + 100)
+    try await repository.saveFeeling(
+      workoutID: active.id, exerciseID: first.id, tenths: 50, now: now + 200)
+    let afterFirst = try await repository.workout(id: active.id)
+    let rest = try XCTUnwrap(afterFirst.rest)
+    try await repository.changeRest(id: rest.id, action: .skip, now: now + 250)
+    try await repository.beginSet(
+      workoutID: active.id, exerciseID: second.id, number: 1, now: now + 300)
+    try await repository.recordSet(
+      workoutID: active.id, exerciseID: second.id, number: 1, repetitions: 4, weightGrams: 0,
+      now: now + 400)
+    let inProgress = try await repository.workout(id: active.id)
+
+    let archive = try await repository.exportTraining(now: now + 500)
+    let decoded = try TrainingArchive.decode(archive.encoded())
+    let restored = try RepsRepository(path: ":memory:")
+    let preview = try await restored.previewArchiveImport(decoded, now: now + 500)
+    try await restored.applyTrainingImport(preview, now: now + 500)
+    let restoredWorkout = try await restored.workout(id: active.id)
+    XCTAssertEqual(restoredWorkout, inProgress)
+    let restoredSnapshot = try await restored.snapshot()
+    XCTAssertEqual(
+      restoredSnapshot.schedules.first { $0.id == saved.id }?.exerciseIDs, saved.exerciseIDs)
+
+    try await restored.cancelWorkout(id: active.id, now: now + 600)
+    let cancelled = try await restored.workout(id: active.id)
+    let edit = ManualWorkout(
+      id: cancelled.id, name: "Edited", performedAt: now,
+      exercises: cancelled.exercises.reversed().map {
+        ManualWorkoutExercise(
+          catalogueID: $0.definition.id, tracking: $0.definition.tracking,
+          sets: $0.sets.map {
+            ManualWorkoutSet(
+              repetitions: $0.repetitions, weightGrams: $0.weightGrams, sourceID: $0.id)
+          }, feelingTenths: $0.feelingTenths, variantID: $0.definition.variantID,
+          occurrenceID: $0.id)
+      })
+    try await restored.updateHistoricalWorkout(edit, original: cancelled, now: now + 700)
+    let history = try await restored.workout(id: edit.id)
+    XCTAssertEqual(history.exercises.map(\.id), cancelled.exercises.reversed().map(\.id))
+    XCTAssertEqual(
+      history.exercises.map(\.definition.variantID), [progression.id, exercise.variantID])
+
+    XCTAssertEqual(history.exercises.map { $0.sets.first?.repetitions }, [4, 9])
+    XCTAssertEqual(
+      history.exercises.map { $0.sets.first?.id },
+      [inProgress.exercises[1].sets[0].id, inProgress.exercises[0].sets[0].id])
+    let csv = try TrainingCSV.encode([history])
+    let fromCSV = try TrainingCSV.decode(csv)
+    XCTAssertEqual(fromCSV.first?.exercises.map(\.id), history.exercises.map(\.id))
+
+    var changed = saved
+    changed.removeAssignment(secondID)
+    try await repository.saveSchedule(changed)
+    let afterRemoval = try await repository.snapshot()
+    XCTAssertEqual(afterRemoval.schedules.first { $0.id == saved.id }?.exerciseIDs, [exercise.id])
+    let frozenWorkout = try await repository.workout(id: active.id)
+    XCTAssertEqual(frozenWorkout, inProgress)
+  }
+}

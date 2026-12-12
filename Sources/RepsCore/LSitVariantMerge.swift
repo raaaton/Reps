@@ -125,17 +125,18 @@ extension RepsRepository {
           !(try database.query(
             "SELECT 1 FROM schedule_exercises WHERE schedule_id=? AND exercise_id=?",
             [.text(scheduleID), .text(parent.id)])).isEmpty
-        let slotID = hasParent ? vSit.id : parent.id
-        if !hasParent {
+        let oldSlotID = try assignment.text("assignment_id")
+        let slotID = !hasParent && oldSlotID == vSit.id ? parent.id : oldSlotID
+        if slotID != oldSlotID {
           try database.execute(
-            "DELETE FROM schedule_variants WHERE schedule_id=? AND exercise_id=?",
-            [.text(scheduleID), .text(vSit.id)])
+            "DELETE FROM schedule_variants WHERE schedule_id=? AND assignment_id=?",
+            [.text(scheduleID), .text(oldSlotID)])
           try database.execute(
-            "UPDATE schedule_exercises SET exercise_id=?,goal_payload=NULL WHERE schedule_id=? AND exercise_id=?",
-            [.text(parent.id), .text(scheduleID), .text(vSit.id)])
+            "UPDATE schedule_exercises SET assignment_id=?,exercise_id=?,goal_payload=NULL WHERE schedule_id=? AND assignment_id=?",
+            [.text(slotID), .text(parent.id), .text(scheduleID), .text(oldSlotID)])
         }
         try database.execute(
-          "INSERT INTO schedule_variants VALUES(?,?,?) ON CONFLICT(schedule_id,exercise_id) DO UPDATE SET variant_id=excluded.variant_id",
+          "INSERT INTO schedule_variants VALUES(?,?,?) ON CONFLICT(schedule_id,assignment_id) DO UPDATE SET variant_id=excluded.variant_id",
           [.text(scheduleID), .text(slotID), .text(vVariant.id)])
       }
       // A remaining source row is only an assignment slot when a program contains

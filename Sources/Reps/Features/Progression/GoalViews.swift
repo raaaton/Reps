@@ -22,6 +22,7 @@ struct ExerciseGoalRow: View {
   @EnvironmentObject private var store: TrainingStore
   let exercise: TrainingExercise
   var scheduleID: String? = nil
+  var assignmentID: String? = nil
   @State private var context: GoalContext?
   @State private var editing = false
   @State private var error: String?
@@ -61,7 +62,10 @@ struct ExerciseGoalRow: View {
       }
     }
     .repsAnimation(value: context?.adopted)
-    .task(id: [scheduleID ?? "", exercise.id, exercise.variantID, String(store.historyRevision)]) {
+    .task(id: [
+      scheduleID ?? "", assignmentID ?? "", exercise.id, exercise.variantID,
+      String(store.historyRevision),
+    ]) {
       if let context,
         context.scheduleID != scheduleID || context.exercise.id != exercise.id
           || context.exercise.variantID != exercise.variantID
@@ -71,7 +75,8 @@ struct ExerciseGoalRow: View {
       }
       do {
         let result = try await store.goalContext(
-          exerciseID: exercise.id, scheduleID: scheduleID, variantID: exercise.variantID)
+          exerciseID: exercise.id, scheduleID: scheduleID, variantID: exercise.variantID,
+          assignmentID: assignmentID)
         guard !Task.isCancelled else { return }
         context = result
         error = nil
@@ -179,7 +184,8 @@ struct GoalEditor: View {
       defer { saving = false }
       do {
         try await store.adoptGoal(
-          suggestion, original: context.adopted, scheduleID: context.scheduleID)
+          suggestion, original: context.adopted, scheduleID: context.scheduleID,
+          assignmentID: context.assignmentID)
         dismiss()
       } catch { self.error = error.localizedDescription }
     }
@@ -306,7 +312,7 @@ private struct GoalCustomizationView: View {
             try await store.saveTimedGoal(
               ExerciseGoal(definition: definition, load: load, repetitions: nil),
               original: context.adopted, originalExercise: context.exercise,
-              scheduleID: context.scheduleID)
+              scheduleID: context.scheduleID, assignmentID: context.assignmentID)
           } else {
             let values = try setDurations.map { value in
               let ms = try WorkoutWeight.grams(value)
@@ -319,7 +325,8 @@ private struct GoalCustomizationView: View {
             try await store.saveGoal(
               ExerciseGoal(
                 definition: context.exercise, load: load, repetitions: nil,
-                durationsMS: values), original: context.adopted, scheduleID: context.scheduleID)
+                durationsMS: values), original: context.adopted, scheduleID: context.scheduleID,
+              assignmentID: context.assignmentID)
           }
         } else if context.exercise.tracking == .duration {
           let text = duration.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -332,11 +339,12 @@ private struct GoalCustomizationView: View {
           try await store.saveTimedGoal(
             ExerciseGoal(definition: definition, load: load, repetitions: nil),
             original: context.adopted, originalExercise: context.exercise,
-            scheduleID: context.scheduleID)
+            scheduleID: context.scheduleID, assignmentID: context.assignmentID)
         } else {
           try await store.saveGoal(
             ExerciseGoal(definition: context.exercise, load: load, repetitions: reps),
-            original: context.adopted, scheduleID: context.scheduleID)
+            original: context.adopted, scheduleID: context.scheduleID,
+            assignmentID: context.assignmentID)
         }
         onSaved()
       } catch { self.error = error.localizedDescription }
@@ -400,8 +408,10 @@ private struct ExerciseNextWorkoutTarget: View {
             .accessibilityHint("Choose the progression planned for this workout")
         }
       }
-      ExerciseGoalRow(exercise: target.exercise, scheduleID: target.schedule.id)
-        .id(target.exercise.variantID)
+      ExerciseGoalRow(
+        exercise: target.exercise, scheduleID: target.schedule.id, assignmentID: target.assignmentID
+      )
+      .id(target.exercise.variantID)
       if let error { Text(error).font(.subheadline).foregroundStyle(.secondary) }
     }
   }
@@ -414,7 +424,7 @@ private struct ExerciseNextWorkoutTarget: View {
       defer { saving = false }
       do {
         try await store.setScheduleVariant(
-          scheduleID: target.schedule.id, exerciseID: target.exercise.id, variantID: variantID)
+          scheduleID: target.schedule.id, exerciseID: target.assignmentID, variantID: variantID)
       } catch {
         self.error = error.localizedDescription
       }

@@ -313,32 +313,47 @@ final class TrainingStore: ObservableObject {
       exerciseID: exerciseID, excludingWorkoutID: excludingWorkoutID, variantID: variantID)
   }
 
-  func goalContext(exerciseID: String, scheduleID: String? = nil, variantID: String? = nil)
+  func goalContext(
+    exerciseID: String, scheduleID: String? = nil, variantID: String? = nil,
+    assignmentID: String? = nil
+  )
     async throws -> GoalContext
   {
     guard let repository else { throw TrainingError.storage }
     return try await repository.goalContext(
-      exerciseID: exerciseID, scheduleID: scheduleID, variantID: variantID)
+      exerciseID: exerciseID, scheduleID: scheduleID, variantID: variantID,
+      assignmentID: assignmentID)
   }
-  func saveGoal(_ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil)
+  func saveGoal(
+    _ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil,
+    assignmentID: String? = nil
+  )
     async throws
   {
-    try await commit { try await $0.saveGoal(goal, original: original, scheduleID: scheduleID) }
+    try await commit {
+      try await $0.saveGoal(
+        goal, original: original, scheduleID: scheduleID, assignmentID: assignmentID)
+    }
   }
   func saveTimedGoal(
     _ goal: ExerciseGoal, original: ExerciseGoal?, originalExercise: TrainingExercise,
-    scheduleID: String? = nil
+    scheduleID: String? = nil, assignmentID: String? = nil
   ) async throws {
     try await commit {
       try await $0.saveTimedGoal(
-        goal, original: original, originalExercise: originalExercise, scheduleID: scheduleID)
+        goal, original: original, originalExercise: originalExercise, scheduleID: scheduleID,
+        assignmentID: assignmentID)
     }
   }
-  func adoptGoal(_ suggestion: GoalSuggestion, original: ExerciseGoal?, scheduleID: String? = nil)
+  func adoptGoal(
+    _ suggestion: GoalSuggestion, original: ExerciseGoal?, scheduleID: String? = nil,
+    assignmentID: String? = nil
+  )
     async throws
   {
     try await commit {
-      try await $0.adoptGoal(suggestion, original: original, scheduleID: scheduleID)
+      try await $0.adoptGoal(
+        suggestion, original: original, scheduleID: scheduleID, assignmentID: assignmentID)
     }
   }
   func exerciseLoadGoalDecision(workout: WorkoutSession, exercise: WorkoutExercise, tenths: Int)

@@ -114,7 +114,7 @@ struct ScheduleSkillSection: View {
       }
       .onMove { schedule.skills.move(fromOffsets: $0, toOffset: $1) }
       .onDelete { schedule.skills.remove(atOffsets: $0) }
-      if schedule.exerciseIDs.contains("l-sit"),
+      if schedule.containsExercise("l-sit"),
         schedule.skills.contains(where: { $0.skillID == "l-sit" })
       {
         Text(

@@ -95,7 +95,7 @@ struct ExercisesView: View {
   private func archiveMessage(_ exercise: TrainingExercise, snapshot: TrainingSnapshot) -> String {
     var message = "“\(exercise.name)” will be archived."
     message += " Its results will remain in Progress → Archived Exercises."
-    let affected = snapshot.schedules.filter { $0.exerciseIDs.contains(exercise.id) }
+    let affected = snapshot.schedules.filter { $0.containsExercise(exercise.id) }
     if !affected.isEmpty {
       message +=
         "\n\nIt will be removed from these workouts: \(affected.map(\.name).joined(separator: ", "))."

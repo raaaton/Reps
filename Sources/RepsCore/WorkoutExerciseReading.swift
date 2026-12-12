@@ -57,6 +57,9 @@ extension WorkoutExercise {
       setComponents: try WeightInventory.decode(row.optionalText("set_load_components")),
       goal: try database.query("SELECT payload FROM workout_goals WHERE exercise_id=?", [.text(id)])
         .first.map { try ExerciseGoal.decode($0.text("payload")) })
+    if row.values["assignment_id"] != nil {
+      exercise.assignmentID = try row.optionalText("assignment_id")
+    }
     if hasVariants, sets.isEmpty, exercise.setStartedAt == nil,
       !(try database.query(
         "SELECT 1 FROM workout_exercises e JOIN workouts w ON w.id=e.workout_id WHERE e.id=? AND w.status='active'",

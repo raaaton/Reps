@@ -40,39 +40,44 @@ extension RepsRepository {
           .text(id), .text(schedule.id), .text(schedule.name), .text(day), .integer(now),
           .integer(snapshot.restSeconds),
         ])
-      let definitions = snapshot.exercises(for: schedule)
-      for exercise in definitions {
+      let assignments = snapshot.workoutAssignments(for: schedule)
+      for assignment in assignments {
+        let exercise = assignment.exercise
         guard !snapshot.variants.contains(where: { $0.id == exercise.variantID && $0.isArchived })
         else {
           throw TrainingError.invalid("Choose an active progression in Workouts before starting.")
         }
       }
-      guard loadOverrides.keys.allSatisfy({ id in definitions.contains { $0.id == id } }) else {
+      guard loadOverrides.keys.allSatisfy({ id in assignments.contains { $0.assignmentID == id } })
+      else {
         throw TrainingError.invalid("A backpack item has changed.")
       }
-      for (position, exercise) in definitions.enumerated() {
+      for (position, assignment) in assignments.enumerated() {
+        let exercise = assignment.exercise
+        let override = loadOverrides[assignment.assignmentID]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL,?)",
           [
             .text(exerciseID), .text(id), .text(exercise.id), .text(exercise.name),
             .text(exercise.tracking.rawValue), .integer(exercise.setCount),
             exercise.minimumReps.sql, exercise.maximumReps.sql, exercise.durationSeconds.sql,
             .integer(position), exercise.bodyWeightPercentage.sql,
             exercise.barEnabled == true ? .integer(1) : .null,
+            assignment.assignmentID == exercise.id ? .null : .text(assignment.assignmentID),
           ])
         try writeWorkoutVariant(exercise, occurrenceID: exerciseID)
-        if var goal = schedule.goals[exercise.id] {
-          goal.load = loadOverrides[exercise.id] ?? snapshot.equipmentLoad(goal.load, for: exercise)
+        if var goal = assignment.goal {
+          goal.load = override ?? snapshot.equipmentLoad(goal.load, for: exercise)
           guard goal.isCompatible(with: exercise) else {
             throw TrainingError.invalid(
               "The goal for \(exercise.name) has changed. Edit it before starting.")
           }
           try validateLoad(goal.load, grams: goal.load.grams, for: exercise)
           try writeWorkoutGoal(goal, exerciseID: exerciseID)
-        } else if loadOverrides[exercise.id] != nil || exercise.barEnabled == true {
+        } else if override != nil || exercise.barEnabled == true {
           let load =
-            loadOverrides[exercise.id] ?? snapshot.equipmentLoad(.bodyweight, for: exercise)
+            override ?? snapshot.equipmentLoad(.bodyweight, for: exercise)
           try validateLoad(load, grams: load.grams, for: exercise)
           if let goal = GoalEngine.suggestion(
             target: exercise, previous: nil, loads: [load])?.goal

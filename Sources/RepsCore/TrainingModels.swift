@@ -71,6 +71,8 @@ public struct TrainingSchedule: Codable, Identifiable, Equatable, Sendable {
   public var isEnabled: Bool
   public var reminderMinutes: Int?
   public var exerciseIDs: [String]
+  // Legacy assignments use the catalogue ID as their key. Repeated rows have their own key.
+  public var assignmentExerciseIDs: [String: String]? = nil
   public var setCounts: [String: Int]
   public var goals: [String: ExerciseGoal]
   public var variantIDs: [String: String] = [:]
@@ -96,9 +98,35 @@ public struct TrainingSchedule: Codable, Identifiable, Equatable, Sendable {
     self.skillPlacement = skillPlacement
   }
 
+  public func exerciseID(for assignmentID: String) -> String {
+    assignmentExerciseIDs?[assignmentID] ?? assignmentID
+  }
+
+  public func containsExercise(_ id: String) -> Bool {
+    exerciseIDs.contains { exerciseID(for: $0) == id }
+  }
+
+  public mutating func addExercise(_ id: String) {
+    let assignmentID = UUID().uuidString
+    if assignmentExerciseIDs == nil { assignmentExerciseIDs = [:] }
+    assignmentExerciseIDs?[assignmentID] = id
+    exerciseIDs.append(assignmentID)
+    setCounts[assignmentID] = 4
+  }
+
+  public mutating func removeAssignment(_ id: String) {
+    exerciseIDs.removeAll { $0 == id }
+    assignmentExerciseIDs?.removeValue(forKey: id)
+    if assignmentExerciseIDs?.isEmpty == true { assignmentExerciseIDs = nil }
+    setCounts.removeValue(forKey: id)
+    variantIDs.removeValue(forKey: id)
+    goals.removeValue(forKey: id)
+    baseGoals.removeValue(forKey: id)
+  }
+
   enum CodingKeys: String, CodingKey {
     case id, name, weekday, isEnabled, reminderMinutes, exerciseIDs, setCounts, goals, variantIDs,
-      baseGoals,
+      baseGoals, assignmentExerciseIDs,
       skills,
       skillPlacement
   }
@@ -111,12 +139,16 @@ public struct TrainingSchedule: Codable, Identifiable, Equatable, Sendable {
     isEnabled = try c.decode(Bool.self, forKey: .isEnabled)
     reminderMinutes = try c.decodeIfPresent(Int.self, forKey: .reminderMinutes)
     exerciseIDs = try c.decode([String].self, forKey: .exerciseIDs)
+    assignmentExerciseIDs = try c.decodeIfPresent(
+      [String: String].self, forKey: .assignmentExerciseIDs)
     setCounts = try c.decodeIfPresent([String: Int].self, forKey: .setCounts) ?? [:]
     goals = try c.decodeIfPresent([String: ExerciseGoal].self, forKey: .goals) ?? [:]
     variantIDs = try c.decodeIfPresent([String: String].self, forKey: .variantIDs) ?? [:]
     baseGoals =
       try c.decodeIfPresent([String: ExerciseGoal].self, forKey: .baseGoals)
-      ?? goals.filter { $0.value.definition.variantID == ExerciseVariant.baseID(for: $0.key) }
+      ?? goals.filter {
+        $0.value.definition.variantID == ExerciseVariant.baseID(for: $0.value.definition.id)
+      }
     skills = try c.decodeIfPresent([SkillAssignment].self, forKey: .skills) ?? []
     skillPlacement =
       try c.decodeIfPresent(SkillPlacement.self, forKey: .skillPlacement) ?? .beforeForce
@@ -214,22 +246,30 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     return WeightInventory.barLoads(from: bagLoads, barGrams: barWeightGrams)
   }
 
-  public func exercises(for schedule: TrainingSchedule) -> [TrainingExercise] {
+  public func plannedExercise(in schedule: TrainingSchedule, assignmentID: String)
+    -> TrainingExercise?
+  {
+    guard
+      var exercise = definition(
+        exerciseID: schedule.exerciseID(for: assignmentID),
+        variantID: schedule.variantIDs[assignmentID]
+      )
+    else { return nil }
+    exercise.setCount = schedule.setCounts[assignmentID] ?? exercise.setCount
+    return exercise
+  }
+
+  public func workoutAssignments(for schedule: TrainingSchedule) -> [ExerciseWorkoutTarget] {
     schedule.exerciseIDs.compactMap { id in
-      guard var exercise = definition(exerciseID: id, variantID: schedule.variantIDs[id]),
-        exercise.isEnabled
-      else {
-        return nil
-      }
-      let variantID = schedule.variantIDs[id] ?? exercise.variantID
-      if let variant = variants.first(where: {
-        $0.id == variantID && $0.exerciseID == exercise.parentExerciseID
-      }) {
-        exercise = variant.applying(to: exercise)
-      }
-      exercise.setCount = schedule.setCounts[id] ?? exercise.setCount
-      return exercise
+      guard let exercise = plannedExercise(in: schedule, assignmentID: id), exercise.isEnabled
+      else { return nil }
+      return ExerciseWorkoutTarget(
+        schedule: schedule, assignmentID: id, exercise: exercise, goal: schedule.goals[id])
     }
+  }
+
+  public func exercises(for schedule: TrainingSchedule) -> [TrainingExercise] {
+    workoutAssignments(for: schedule).map(\.exercise)
   }
 
   public func schedule(on date: Date, calendar: Calendar = .current) -> TrainingSchedule? {
@@ -241,7 +281,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
 
   public func schedulesEmptied(removingExerciseID id: String) -> [TrainingSchedule] {
     schedules.filter {
-      $0.isEnabled && $0.exerciseIDs.contains(id)
+      $0.isEnabled && $0.containsExercise(id)
         && exercises(for: $0).allSatisfy { $0.parentExerciseID == id }
     }
   }

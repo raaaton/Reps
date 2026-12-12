@@ -168,7 +168,7 @@ extension RepsRepository {
     var hiddenPosition = c.exercises.count
     for alias in c.identityAliases
     where alias.sourceID != alias.exerciseID
-      && c.schedules.contains(where: { $0.exerciseIDs.contains(alias.sourceID) })
+      && c.schedules.contains(where: { $0.containsExercise(alias.sourceID) })
     {
       if let source = c.definition(exerciseID: alias.sourceID) {
         try database.execute(
@@ -194,13 +194,15 @@ extension RepsRepository {
         ])
       for (index, id) in schedule.exerciseIDs.enumerated() {
         try database.execute(
-          "INSERT INTO schedule_exercises(schedule_id,exercise_id,position,set_count,goal_payload) VALUES(?,?,?,?,?)",
+          "INSERT INTO schedule_exercises(schedule_id,assignment_id,exercise_id,position,set_count,goal_payload) VALUES(?,?,?,?,?,?)",
           [
-            .text(schedule.id), .text(id), .integer(index), .integer(schedule.setCounts[id] ?? 4),
+            .text(schedule.id), .text(id), .text(schedule.exerciseID(for: id)), .integer(index),
+            .integer(schedule.setCounts[id] ?? 4),
             try
               (schedule.baseGoals[id]
               ?? (schedule.variantIDs[id] == nil
-                || schedule.variantIDs[id] == ExerciseVariant.baseID(for: id)
+                || schedule.variantIDs[id]
+                  == ExerciseVariant.baseID(for: schedule.exerciseID(for: id))
                 ? schedule.goals[id] : nil))
               .map(ExerciseGoal.encode) ?? .null,
           ])
@@ -246,7 +248,7 @@ extension RepsRepository {
     for (position, e) in w.exercises.enumerated() {
       let d = e.definition
       try database.execute(
-        "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
           .text(e.id), .text(w.id), .text(d.id), .text(d.name), .text(d.tracking.rawValue),
           .integer(d.setCount), d.minimumReps.map(SQLValue.integer) ?? .null,
@@ -257,7 +259,7 @@ extension RepsRepository {
           e.setWeightGrams.map(SQLValue.integer) ?? .null,
           e.setEndedAt.map(SQLValue.integer) ?? .null, try WeightInventory.encode(e.setComponents),
           d.bodyWeightPercentage.sql, d.barEnabled == true ? .integer(1) : .null,
-          WorkoutRIR.rirSQL(e.feelingTenths),
+          WorkoutRIR.rirSQL(e.feelingTenths), e.assignmentID.map(SQLValue.text) ?? .null,
         ])
       try writeWorkoutVariant(
         d, occurrenceID: e.id,

@@ -82,26 +82,29 @@ private struct WorkoutPreparationView: View {
               }
             }
           }
-          if let first = snapshot.exercises(for: schedule).first {
+          let assignments = snapshot.workoutAssignments(for: schedule)
+          if let first = assignments.first {
             WorkoutSupportPreview(
-              first: first, goal: schedule.goals[first.id],
-              override: overrides[first.id]
-                ?? store.equipmentLoad(schedule.goals[first.id]?.load ?? .bodyweight, for: first),
+              first: first.exercise, goal: first.goal,
+              override: overrides[first.assignmentID]
+                ?? store.equipmentLoad(first.goal?.load ?? .bodyweight, for: first.exercise),
               restSeconds: snapshot.restSeconds,
               stretchingEnabled: snapshot.stretchingEnabled,
               stretch: $stretch, stretchSeconds: $stretchSeconds)
           }
           Section("Planned Exercises") {
-            ForEach(snapshot.exercises(for: schedule)) { exercise in
+            ForEach(assignments) { assignment in
+              let exercise = assignment.exercise
               VStack(alignment: .leading, spacing: 4) {
                 Text(exercise.displayName)
-                ExerciseGoalRow(exercise: exercise, scheduleID: schedule.id)
+                ExerciseGoalRow(
+                  exercise: exercise, scheduleID: schedule.id, assignmentID: assignment.assignmentID
+                )
               }
             }
           }
           BackpackPreparation(
-            exercises: snapshot.exercises(for: schedule), goals: Array(schedule.goals.values),
-            overrides: $overrides)
+            assignments: assignments, overrides: $overrides)
           Section {
             LabeledContent(
               "Rest Between Sets", value: TrainingLabels.rest(snapshot.restSeconds))

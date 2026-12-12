@@ -63,10 +63,13 @@ struct TodayView: View {
           }
           if let schedule = snapshot.schedule(on: context.date) {
             Section {
-              ForEach(snapshot.exercises(for: schedule)) { exercise in
+              ForEach(snapshot.workoutAssignments(for: schedule)) { assignment in
+                let exercise = assignment.exercise
                 VStack(alignment: .leading, spacing: 4) {
-                  Text(exercise.name)
-                  ExerciseGoalRow(exercise: exercise, scheduleID: schedule.id)
+                  Text(exercise.displayName)
+                  ExerciseGoalRow(
+                    exercise: exercise, scheduleID: schedule.id,
+                    assignmentID: assignment.assignmentID)
                 }
                 .padding(.vertical, 2)
               }
@@ -222,9 +225,10 @@ struct ScheduleDetailView: View {
             LabeledContent("Workout", value: schedule.isEnabled ? "Enabled" : "Disabled")
           }
           Section("Active Exercises") {
-            ForEach(snapshot.exercises(for: schedule)) { exercise in
+            ForEach(snapshot.workoutAssignments(for: schedule)) { assignment in
+              let exercise = assignment.exercise
               VStack(alignment: .leading, spacing: 4) {
-                Text(exercise.name)
+                Text(exercise.displayName)
                 Text(TrainingLabels.target(exercise)).font(.subheadline).foregroundStyle(.secondary)
               }
             }

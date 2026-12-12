@@ -5,7 +5,8 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasRIRAndBar = archiveVersion == 13
+    let hasAssignments = archiveVersion == 14
+    let hasRIRAndBar = archiveVersion == 13 || hasAssignments
     let hasBodyWeightLoad = archiveVersion == 12 || hasRIRAndBar
     let hasVariants = archiveVersion == 11 || hasBodyWeightLoad
     let hasArchives = archiveVersion == 10 || hasVariants
@@ -110,7 +111,8 @@ extension TrainingTransfer {
           "id", "name", "weekday", "isEnabled", "reminderMinutes", "exerciseIDs", "setCounts",
           "goals",
         ] + (hasSkills ? ["skills", "skillPlacement"] : [])
-          + (hasVariants ? ["variantIDs", "baseGoals"] : []))
+          + (hasVariants ? ["variantIDs", "baseGoals"] : [])
+          + (hasAssignments ? ["assignmentExerciseIDs"] : []))
       if hasSkills {
         for block in try array(value["skills"]) { try SkillTransfer.checkShape(assignment: block) }
       }
@@ -171,7 +173,7 @@ extension TrainingTransfer {
           [
             "id", "definition", "sets", "feelingTenths", "setStartedAt", "setWeightGrams",
             "setEndedAt", "setComponents", "goal", "variantSelectionLocked",
-          ])
+          ] + (hasAssignments ? ["assignmentID"] : []))
         if !hasRIRAndBar, let effort = e["feelingTenths"] as? Int, !(0...100).contains(effort) {
           throw invalid
         }

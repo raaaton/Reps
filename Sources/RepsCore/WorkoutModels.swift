@@ -39,6 +39,7 @@ public struct WorkoutSet: Codable, Identifiable, Equatable, Sendable {
 public struct WorkoutExercise: Codable, Identifiable, Equatable, Sendable {
   public let id: String
   public let definition: TrainingExercise
+  public var assignmentID: String? = nil
   public var variantSelectionLocked: Bool? = nil
   public var canChangeVariant: Bool {
     sets.isEmpty && setStartedAt == nil && feelingTenths == nil && variantSelectionLocked != true

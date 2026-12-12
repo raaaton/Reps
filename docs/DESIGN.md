@@ -1,5 +1,13 @@
 # Reps — design et interactions
 
+## 12 December 2026 — repeated exercises in workouts
+
+Add Exercises uses native list buttons and shows how many times each exercise
+has been added. Each workout row retains the existing set control, native
+progression picker and list editing actions. Today and workout preparation
+display the selected progression alongside the exercise name.
+[Apple collection guidelines](https://developer.apple.com/design/human-interface-guidelines/collections?changes=_2)
+
 ## 5 December 2026 — reminder taps, reserve and bar
 
 Notification taps select the relevant tab, rebuild its navigation stack and

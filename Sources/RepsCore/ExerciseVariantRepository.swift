@@ -119,7 +119,8 @@ extension RepsRepository {
       else { throw TrainingError.invalid("Choose an active progression.") }
       definition.setCount = exercise.definition.setCount
       let context = try readGoalContext(
-        exerciseID: definition.id, scheduleID: workout.scheduleID, variantID: variant.id)
+        exerciseID: definition.id, scheduleID: workout.scheduleID, variantID: variant.id,
+        assignmentID: exercise.assignmentID ?? definition.id)
       try database.execute(
         "UPDATE workout_exercises SET tracking=?,minimum_reps=?,maximum_reps=?,duration_seconds=? WHERE id=?",
         [
@@ -148,13 +149,13 @@ extension RepsRepository {
       let snapshot = try readSnapshot()
       guard let schedule = snapshot.schedules.first(where: { $0.id == scheduleID }),
         schedule.exerciseIDs.contains(exerciseID),
-        let parent = snapshot.definition(exerciseID: exerciseID),
+        let parent = snapshot.definition(exerciseID: schedule.exerciseID(for: exerciseID)),
         snapshot.variants.contains(where: {
           $0.id == variantID && $0.exerciseID == parent.parentExerciseID && !$0.isArchived
         })
       else { throw TrainingError.invalid("Choose an available progression for this workout.") }
       try database.execute(
-        "INSERT INTO schedule_variants VALUES(?,?,?) ON CONFLICT(schedule_id,exercise_id) DO UPDATE SET variant_id=excluded.variant_id",
+        "INSERT INTO schedule_variants VALUES(?,?,?) ON CONFLICT(schedule_id,assignment_id) DO UPDATE SET variant_id=excluded.variant_id",
         [.text(scheduleID), .text(exerciseID), .text(variantID)])
     }
   }

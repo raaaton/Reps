@@ -41,14 +41,13 @@ extension RepsRepository {
   }
   // Explicit workout context wins. Existing callers for a uniquely assigned exercise remain valid.
   func goalTarget(
-    exerciseID: String, scheduleID: String?, snapshot: TrainingSnapshot, variantID: String? = nil
-  ) throws -> (
-    TrainingExercise, TrainingSchedule?
-  ) {
-    guard var exercise = snapshot.definition(exerciseID: exerciseID, variantID: variantID) else {
+    exerciseID: String, scheduleID: String?, snapshot: TrainingSnapshot, variantID: String?,
+    assignmentID: String? = nil
+  ) throws -> (TrainingExercise, TrainingSchedule?, String?) {
+    guard let exercise = snapshot.definition(exerciseID: exerciseID, variantID: variantID) else {
       throw TrainingError.invalid("This exercise has been deleted.")
     }
-    let assignments = snapshot.schedules.filter { $0.exerciseIDs.contains(exerciseID) }
+    let assignments = snapshot.schedules.filter { $0.containsExercise(exerciseID) }
     let schedule: TrainingSchedule?
     if let scheduleID {
       guard let match = assignments.first(where: { $0.id == scheduleID }) else {
@@ -58,34 +57,47 @@ extension RepsRepository {
     } else {
       schedule = assignments.count == 1 ? assignments.first : nil
     }
-    let selection = variantID ?? schedule?.variantIDs[exerciseID] ?? exercise.variantID
-    guard let resolved = snapshot.definition(exerciseID: exerciseID, variantID: selection) else {
-      throw TrainingError.invalid("This progression is no longer available.")
+    let slots = schedule?.exerciseIDs.filter { schedule?.exerciseID(for: $0) == exerciseID } ?? []
+    if let assignmentID, !slots.contains(assignmentID) {
+      throw TrainingError.invalid("This exercise row is no longer in this workout.")
     }
-    exercise = resolved
-    let slotID =
-      (exerciseID != exercise.parentExerciseID && schedule?.exerciseIDs.contains(exerciseID) == true
-        ? exerciseID : nil)
-      ?? schedule?.exerciseIDs.first(where: { slot in
-        (schedule?.variantIDs[slot] ?? ExerciseVariant.baseID(for: slot)) == selection
-          && snapshot.definition(exerciseID: slot)?.parentExerciseID == exercise.parentExerciseID
-      }) ?? exerciseID
-    if let count = schedule?.setCounts[slotID] { exercise.setCount = count }
-    return (exercise, schedule)
+    let slot =
+      assignmentID
+      ?? slots.first { id in
+        guard let schedule, let variantID else { return true }
+        return snapshot.plannedExercise(in: schedule, assignmentID: id)?.variantID == variantID
+      }
+    if let schedule, let slot,
+      let planned = snapshot.plannedExercise(in: schedule, assignmentID: slot),
+      variantID == nil || planned.variantID == variantID
+    {
+      return (planned, schedule, slot)
+    }
+    var target = exercise
+    if let fallback = slot ?? slots.first, let count = schedule?.setCounts[fallback] {
+      target.setCount = count
+    }
+    return (target, schedule, slot)
   }
 
-  func readGoalContext(exerciseID: String, scheduleID: String? = nil, variantID: String? = nil)
+  func readGoalContext(
+    exerciseID: String, scheduleID: String? = nil, variantID: String? = nil,
+    assignmentID: String? = nil
+  )
     throws -> GoalContext
   {
     let snapshot = try readSnapshot()
-    let (exercise, schedule) = try goalTarget(
-      exerciseID: exerciseID, scheduleID: scheduleID, snapshot: snapshot, variantID: variantID)
+    let (exercise, schedule, slot) = try goalTarget(
+      exerciseID: exerciseID, scheduleID: scheduleID, snapshot: snapshot, variantID: variantID,
+      assignmentID: assignmentID)
     let parentID = exercise.parentExerciseID
     let isBase = exercise.variantID == ExerciseVariant.baseID(for: parentID)
     let storedGoal: ExerciseGoal?
     if isBase {
       let legacy =
-        schedule.map { $0.baseGoals[parentID] }
+        schedule.map {
+          exercise.id != parentID ? $0.baseGoals[parentID] : $0.baseGoals[slot ?? parentID]
+        }
         ?? snapshot.goals.first {
           $0.definition.id == parentID && $0.definition.variantID == exercise.variantID
         }
@@ -112,23 +124,33 @@ extension RepsRepository {
             $0.load, items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
             backpackGrams: snapshot.backpackWeightGrams, barGrams: snapshot.barWeightGrams)
       } ?? true,
-      scheduleID: schedule?.id)
+      scheduleID: schedule?.id, assignmentID: slot)
   }
-  public func goalContext(exerciseID: String, scheduleID: String? = nil, variantID: String? = nil)
+  public func goalContext(
+    exerciseID: String, scheduleID: String? = nil, variantID: String? = nil,
+    assignmentID: String? = nil
+  )
     throws -> GoalContext
   {
     try database.transaction {
-      try readGoalContext(exerciseID: exerciseID, scheduleID: scheduleID, variantID: variantID)
+      try readGoalContext(
+        exerciseID: exerciseID, scheduleID: scheduleID, variantID: variantID,
+        assignmentID: assignmentID)
     }
   }
-  public func saveGoal(_ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil)
+  public func saveGoal(
+    _ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil,
+    assignmentID: String? = nil
+  )
     throws
   {
-    try database.transaction { try writeGoal(goal, original: original, scheduleID: scheduleID) }
+    try database.transaction {
+      try writeGoal(goal, original: original, scheduleID: scheduleID, assignmentID: assignmentID)
+    }
   }
   public func saveTimedGoal(
     _ goal: ExerciseGoal, original: ExerciseGoal?, originalExercise: TrainingExercise,
-    scheduleID: String? = nil
+    scheduleID: String? = nil, assignmentID: String? = nil
   ) throws {
     _ = try goal.validated()
     var expected = originalExercise
@@ -141,7 +163,7 @@ extension RepsRepository {
       guard
         try goalTarget(
           exerciseID: originalExercise.id, scheduleID: scheduleID, snapshot: snapshot,
-          variantID: originalExercise.variantID
+          variantID: originalExercise.variantID, assignmentID: assignmentID
         )
         .0 == originalExercise
       else {
@@ -150,7 +172,7 @@ extension RepsRepository {
       guard
         try readGoalContext(
           exerciseID: originalExercise.id, scheduleID: scheduleID,
-          variantID: originalExercise.variantID
+          variantID: originalExercise.variantID, assignmentID: assignmentID
         ).adopted == original
       else {
         throw TrainingError.invalid("The goal has changed. Open its details again.")
@@ -177,24 +199,27 @@ extension RepsRepository {
       }
       let refreshedOriginal = try readGoalContext(
         exerciseID: originalExercise.id, scheduleID: scheduleID,
-        variantID: originalExercise.variantID
+        variantID: originalExercise.variantID, assignmentID: assignmentID
       ).adopted
-      try writeGoal(goal, original: refreshedOriginal, scheduleID: scheduleID)
+      try writeGoal(
+        goal, original: refreshedOriginal, scheduleID: scheduleID, assignmentID: assignmentID)
       try GoalReconciliation.updateAll(database)
     }
   }
   public func adoptGoal(
-    _ suggestion: GoalSuggestion, original: ExerciseGoal?, scheduleID: String? = nil
+    _ suggestion: GoalSuggestion, original: ExerciseGoal?, scheduleID: String? = nil,
+    assignmentID: String? = nil
   ) throws {
     try database.transaction {
       let context = try readGoalContext(
         exerciseID: suggestion.goal.definition.id, scheduleID: scheduleID,
-        variantID: suggestion.goal.definition.variantID)
+        variantID: suggestion.goal.definition.variantID, assignmentID: assignmentID)
       guard context.suggestion == suggestion else {
         throw TrainingError.invalid(
           "The latest result has changed. Review the suggestion again.")
       }
-      try writeGoal(suggestion.goal, original: original, scheduleID: scheduleID)
+      try writeGoal(
+        suggestion.goal, original: original, scheduleID: scheduleID, assignmentID: assignmentID)
     }
   }
   public func exerciseLoadGoalDecision(
@@ -219,13 +244,14 @@ extension RepsRepository {
       throw TrainingError.invalid("This exercise is no longer waiting for Feeling.")
     }
     let snapshot = try readSnapshot()
+    let slot = exercise.assignmentID ?? exercise.definition.id
     guard let schedule = snapshot.schedules.first(where: { $0.id == workout.scheduleID }),
-      schedule.exerciseIDs.contains(exercise.definition.id),
-      var target = snapshot.definition(
-        exerciseID: exercise.definition.id, variantID: exercise.definition.variantID)
+      schedule.exerciseIDs.contains(slot),
+      let (target, _, _) = try? goalTarget(
+        exerciseID: exercise.definition.id, scheduleID: schedule.id, snapshot: snapshot,
+        variantID: exercise.definition.variantID, assignmentID: slot),
+      target == exercise.definition
     else { return nil }
-    target.setCount = schedule.setCounts[exercise.definition.id] ?? target.setCount
-    guard target == exercise.definition else { return nil }
     let bagLoads = try WeightInventory.loads(
       items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
       backpackGrams: snapshot.backpackWeightGrams)
@@ -236,7 +262,8 @@ extension RepsRepository {
       setWeightGrams: exercise.setWeightGrams,
       setEndedAt: exercise.setEndedAt, setComponents: exercise.setComponents, goal: exercise.goal)
     let original = try readGoalContext(
-      exerciseID: target.id, scheduleID: schedule.id, variantID: target.variantID
+      exerciseID: target.id, scheduleID: schedule.id, variantID: target.variantID,
+      assignmentID: slot
     ).adopted
     guard let suggestion = GoalEngine.suggestion(target: target, previous: rated, loads: loads),
       suggestion.reason == .increaseLoad || suggestion.reason == .decreaseLoad,
@@ -251,7 +278,7 @@ extension RepsRepository {
   {
     try WorkoutClock.validate(now)
     try database.transaction {
-      let scheduleID = try readWorkout(id: decision.workoutID).scheduleID
+      let workout = try readWorkout(id: decision.workoutID)
       guard
         try readExerciseLoadGoalDecision(
           workoutID: decision.workoutID, exerciseID: decision.exerciseID,
@@ -259,8 +286,10 @@ extension RepsRepository {
       else {
         throw TrainingError.invalid("The goal or result has changed. Review the choice again.")
       }
-      if update {
-        try writeGoal(decision.suggestion.goal, original: decision.original, scheduleID: scheduleID)
+      if update, let exercise = workout.currentExercise {
+        try writeGoal(
+          decision.suggestion.goal, original: decision.original, scheduleID: workout.scheduleID,
+          assignmentID: exercise.assignmentID ?? exercise.definition.id)
       }
       try database.execute(
         "INSERT INTO workout_goal_decisions(exercise_id,goal_payload) VALUES(?,?)",
@@ -274,20 +303,28 @@ extension RepsRepository {
         tenths: decision.feelingTenths, now: now)
     }
   }
-  private func writeGoal(_ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil)
+  private func writeGoal(
+    _ goal: ExerciseGoal, original: ExerciseGoal?, scheduleID: String? = nil,
+    assignmentID: String? = nil
+  )
     throws
   {
     _ = try goal.validated()
     let context = try readGoalContext(
-      exerciseID: goal.definition.id, scheduleID: scheduleID, variantID: goal.definition.variantID)
+      exerciseID: goal.definition.id, scheduleID: scheduleID, variantID: goal.definition.variantID,
+      assignmentID: assignmentID)
     guard goal.isCompatible(with: context.exercise), context.adopted == original else {
       throw TrainingError.invalid("The goal or exercise has changed. Open its details again.")
     }
     try validateLoad(goal.load, grams: goal.load.grams, for: context.exercise)
-    try storeGoal(goal, scheduleID: context.scheduleID)
+    try storeGoal(
+      goal, scheduleID: context.scheduleID,
+      assignmentID: context.exercise.id == context.exercise.parentExerciseID
+        ? context.assignmentID : nil)
   }
 
-  func storeGoal(_ proposed: ExerciseGoal, scheduleID: String?) throws {
+  func storeGoal(_ proposed: ExerciseGoal, scheduleID: String?, assignmentID: String? = nil) throws
+  {
     var definition = proposed.definition
     definition.id = definition.parentExerciseID
     let goal = ExerciseGoal(
@@ -301,8 +338,11 @@ extension RepsRepository {
     }
     if let scheduleID {
       try database.execute(
-        "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND exercise_id=?",
-        [try ExerciseGoal.encode(goal), .text(scheduleID), .text(goal.definition.id)])
+        "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND assignment_id=?",
+        [
+          try ExerciseGoal.encode(goal), .text(scheduleID),
+          .text(assignmentID ?? goal.definition.id),
+        ])
     } else {
       try database.execute(
         "INSERT INTO exercise_goals VALUES(?,?) ON CONFLICT(catalogue_id) DO UPDATE SET payload=excluded.payload",

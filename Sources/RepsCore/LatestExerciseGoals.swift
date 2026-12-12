@@ -4,13 +4,16 @@ import Foundation
 enum LatestExerciseGoals {
   static func update(
     _ database: SQLiteDatabase, exerciseIDs: Set<String>? = nil, scheduleIDs: Set<String>? = nil,
-    variantIDs: Set<String>? = nil
+    variantIDs: Set<String>? = nil, assignmentIDs: Set<String>? = nil
   ) throws {
     let hasRIR = try database.query("PRAGMA table_info(workout_exercises)")
       .contains { try $0.text("name") == "workout_rir" }
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='exercise_variants'")).isEmpty
+    let hasAssignments = try database.query("PRAGMA table_info(schedule_exercises)")
+      .contains { try $0.text("name") == "assignment_id" }
+    let key = hasAssignments ? "assignment_id" : "exercise_id"
     let parents = try database.query("SELECT * FROM exercises").map(TrainingExercise.read)
     var targets: [TrainingExercise] = []
     for parent in parents {
@@ -63,11 +66,31 @@ enum LatestExerciseGoals {
       ).first?.optionalText("goal_payload")
       let chosen = try payload.map(ExerciseGoal.decode)
       for assignment in try database.query(
-        "SELECT schedule_id,set_count FROM schedule_exercises WHERE exercise_id=?",
-        [.text(exercise.id)])
+        """
+        SELECT schedule_id,\(key) AS slot,set_count FROM schedule_exercises
+        WHERE exercise_id=? ORDER BY set_count
+        """, [.text(exercise.id)])
       {
         let scheduleID = try assignment.text("schedule_id")
-        guard scheduleIDs?.contains(scheduleID) ?? true else { continue }
+        let slot = try assignment.text("slot")
+        guard scheduleIDs?.contains(scheduleID) ?? true,
+          assignmentIDs?.contains(slot) ?? true
+        else { continue }
+        let isVariant =
+          hasVariants && exercise.variantID != ExerciseVariant.baseID(for: exercise.id)
+        if hasAssignments, assignmentIDs != nil, isVariant {
+          // A new row uses the existing goal of its selected progression when available.
+          let selection = try database.query(
+            "SELECT variant_id FROM schedule_variants WHERE schedule_id=? AND assignment_id=?",
+            [.text(scheduleID), .text(slot)]
+          ).first?.text("variant_id")
+          guard selection == exercise.variantID,
+            try database.query(
+              "SELECT 1 FROM variant_goals WHERE variant_id=? AND schedule_id=?",
+              [.text(exercise.variantID), .text(scheduleID)]
+            ).isEmpty
+          else { continue }
+        }
         var target = exercise
         target.setCount = try assignment.integer("set_count")
         let goal: ExerciseGoal?
@@ -83,17 +106,17 @@ enum LatestExerciseGoals {
           goal = baseline
         }
         guard let goal else { continue }
-        if hasVariants && exercise.variantID != ExerciseVariant.baseID(for: exercise.id) {
+        if isVariant {
           try database.execute(
             "INSERT INTO variant_goals VALUES(?,?,?) ON CONFLICT(variant_id,schedule_id) DO UPDATE SET payload=excluded.payload",
             [.text(exercise.variantID), .text(scheduleID), try ExerciseGoal.encode(goal)])
           continue
         }
         try database.execute(
-          "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND exercise_id=?",
+          "UPDATE schedule_exercises SET goal_payload=? WHERE schedule_id=? AND \(key)=?",
           [
             try ExerciseGoal.encode(goal), .text(scheduleID),
-            .text(exercise.id),
+            .text(slot),
           ])
       }
     }

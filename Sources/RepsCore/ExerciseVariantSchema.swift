@@ -46,11 +46,14 @@ enum ExerciseVariantSchema {
       try database.execute(
         "INSERT OR IGNORE INTO workout_variants SELECT e.id,e.catalogue_id||':base',NULL,CASE WHEN e.set_started_at IS NOT NULL OR EXISTS(SELECT 1 FROM workout_sets s WHERE s.exercise_id=e.id) THEN 1 ELSE 0 END FROM workout_exercises e"
       )
-      try database.execute(
-        "CREATE TRIGGER IF NOT EXISTS lock_workout_variant AFTER UPDATE OF set_started_at ON workout_exercises WHEN NEW.set_started_at IS NOT NULL BEGIN INSERT INTO workout_variants(exercise_id,variant_id,locked) VALUES(NEW.id,NEW.catalogue_id||':base',1) ON CONFLICT(exercise_id) DO UPDATE SET locked=1; END"
-      )
+      try installWorkoutLock(database)
     }
     try database.execute("PRAGMA user_version=22")
+  }
+  static func installWorkoutLock(_ database: SQLiteDatabase) throws {
+    try database.execute(
+      "CREATE TRIGGER IF NOT EXISTS lock_workout_variant AFTER UPDATE OF set_started_at ON workout_exercises WHEN NEW.set_started_at IS NOT NULL BEGIN INSERT INTO workout_variants(exercise_id,variant_id,locked) VALUES(NEW.id,NEW.catalogue_id||':base',1) ON CONFLICT(exercise_id) DO UPDATE SET locked=1; END"
+    )
   }
   static func encode<T: Encodable>(_ value: T) throws -> SQLValue {
     .text(String(decoding: try JSONEncoder().encode(value), as: UTF8.self))

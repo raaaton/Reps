@@ -79,7 +79,7 @@ extension TrainingTransfer {
         else { throw invalid }
         if let deadline = rest.deadline { try WorkoutClock.validate(deadline) }
       }
-      try unique(workout.exercises.map { $0.definition.id })
+      try unique(workout.exercises.compactMap(\.assignmentID))
       for exercise in workout.exercises {
         try definition(exercise.definition)
         guard exercise.definition.isEnabled,
@@ -181,14 +181,19 @@ extension TrainingTransfer {
     for schedule in c.schedules {
       try text(schedule.name)
       try unique(schedule.exerciseIDs)
-      guard Set(schedule.setCounts.keys) == Set(schedule.exerciseIDs),
+      guard
+        (schedule.assignmentExerciseIDs ?? [:]).allSatisfy({ id, exerciseID in
+          schedule.exerciseIDs.contains(id) && id != exerciseID
+        }), Set(schedule.setCounts.keys) == Set(schedule.exerciseIDs),
         schedule.setCounts.values.allSatisfy({ (1...1000).contains($0) }),
         Set(schedule.goals.keys).isSubset(of: Set(schedule.exerciseIDs))
       else { throw invalid }
       for (id, variantID) in schedule.variantIDs {
         guard schedule.exerciseIDs.contains(id),
           c.variants.contains(where: {
-            $0.id == variantID && $0.exerciseID == c.definition(exerciseID: id)?.parentExerciseID
+            $0.id == variantID
+              && $0.exerciseID
+                == c.definition(exerciseID: schedule.exerciseID(for: id))?.parentExerciseID
           })
         else { throw invalid }
       }
@@ -197,18 +202,22 @@ extension TrainingTransfer {
       }
       for (id, goal) in schedule.baseGoals {
         try self.goal(goal)
-        guard goal.definition.id == id, goal.definition.variantID == ExerciseVariant.baseID(for: id)
+        let exerciseID = schedule.exerciseID(for: id)
+        guard goal.definition.id == exerciseID,
+          goal.definition.variantID == ExerciseVariant.baseID(for: exerciseID)
         else { throw invalid }
       }
       for (id, goal) in schedule.goals {
         try self.goal(goal)
-        guard goal.definition.id == id else {
+        guard goal.definition.id == schedule.exerciseID(for: id) else {
           throw invalid
         }
       }
       guard (1...7).contains(schedule.weekday),
         schedule.reminderMinutes.map({ (0..<1440).contains($0) }) ?? true,
-        schedule.exerciseIDs.allSatisfy({ id in c.definition(exerciseID: id) != nil }),
+        schedule.exerciseIDs.allSatisfy({ id in
+          c.definition(exerciseID: schedule.exerciseID(for: id)) != nil
+        }),
         !schedule.isEnabled || !c.exercises(for: schedule).isEmpty
       else { throw invalid }
     }

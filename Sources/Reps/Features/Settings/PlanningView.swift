@@ -143,26 +143,30 @@ struct ScheduleEditor: View {
       }
       Section {
         ForEach(draft.exerciseIDs, id: \.self) { id in
-          if let exercise = snapshot.definition(exerciseID: id) {
+          let exerciseID = draft.exerciseID(for: id)
+          if let exercise = snapshot.definition(exerciseID: exerciseID) {
             VStack(alignment: .leading, spacing: 8) {
               WorkoutExerciseRow(
-                exercise: snapshot.definition(exerciseID: id, variantID: draft.variantIDs[id])
+                exercise: snapshot.definition(
+                  exerciseID: exerciseID, variantID: draft.variantIDs[id])
                   ?? exercise,
                 setCount: Binding(
                   get: { draft.setCounts[id] ?? 4 },
                   set: { draft.setCounts[id] = $0 })
               )
-              if snapshot.variants.filter({ $0.exerciseID == id }).count > 1 {
+              if snapshot.variants.filter({ $0.exerciseID == exercise.parentExerciseID }).count > 1
+              {
                 Picker(
                   "Progression for \(exercise.name)",
                   selection: Binding(
-                    get: { draft.variantIDs[id] ?? ExerciseVariant.baseID(for: id) },
+                    get: { draft.variantIDs[id] ?? exercise.variantID },
                     set: { draft.variantIDs[id] = $0 }
                   )
                 ) {
                   ForEach(
                     snapshot.variants.filter {
-                      $0.exerciseID == id && (!$0.isArchived || $0.id == draft.variantIDs[id])
+                      $0.exerciseID == exercise.parentExerciseID
+                        && (!$0.isArchived || $0.id == draft.variantIDs[id])
                     }
                   ) { variant in
                     Text(variant.displayName + (variant.isArchived ? " (Archived)" : "")).tag(
@@ -173,22 +177,17 @@ struct ScheduleEditor: View {
             }
             .swipeActions(edge: .trailing) {
               Button("Delete", systemImage: "trash", role: .destructive) {
-                draft.setCounts.removeValue(forKey: id)
-                draft.variantIDs.removeValue(forKey: id)
-                draft.exerciseIDs.removeAll { $0 == id }
+                draft.removeAssignment(id)
               }.tint(.red).labelStyle(.titleAndIcon)
             }
           }
         }
         .onMove { draft.exerciseIDs.move(fromOffsets: $0, toOffset: $1) }
         .onDelete { offsets in
-          for index in offsets {
-            draft.variantIDs.removeValue(forKey: draft.exerciseIDs[index])
-            draft.setCounts.removeValue(forKey: draft.exerciseIDs[index])
-          }
-          draft.exerciseIDs.remove(atOffsets: offsets)
+          let ids = offsets.map { draft.exerciseIDs[$0] }
+          for id in ids { draft.removeAssignment(id) }
         }
-        Button("Choose Exercises", systemImage: "plus") { selecting = true }
+        Button("Add Exercises", systemImage: "plus") { selecting = true }
           .moveDisabled(true).deleteDisabled(true)
       } header: {
         HStack {
@@ -261,24 +260,20 @@ struct ScheduleEditor: View {
               description: Text("Add or enable an exercise in Settings → Exercises."))
           }
           ForEach(snapshot.exercises.filter(\.isEnabled)) { exercise in
-            Toggle(
-              exercise.name,
-              isOn: Binding(
-                get: { draft.exerciseIDs.contains(exercise.id) },
-                set: { selected in
-                  if selected {
-                    draft.exerciseIDs.append(exercise.id)
-                    draft.setCounts[exercise.id] = 4
-                  } else {
-                    draft.exerciseIDs.removeAll { $0 == exercise.id }
-                    draft.setCounts.removeValue(forKey: exercise.id)
-                    draft.variantIDs.removeValue(forKey: exercise.id)
-                  }
-                }
-              ))
+            let count = draft.exerciseIDs.count { draft.exerciseID(for: $0) == exercise.id }
+            Button {
+              draft.addExercise(exercise.id)
+            } label: {
+              LabeledContent {
+                if count > 0 { Text("\(count) added") }
+              } label: {
+                Label(exercise.name, systemImage: "plus.circle")
+              }
+            }
+            .accessibilityHint("Adds a row for this exercise to the workout")
           }
         }
-        .navigationTitle("Choose Exercises")
+        .navigationTitle("Add Exercises")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {

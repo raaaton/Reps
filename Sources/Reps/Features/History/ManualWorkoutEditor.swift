@@ -11,7 +11,8 @@ private struct HistoricalSetDraft: Identifiable {
 private struct HistoricalExerciseDraft: Identifiable {
   var definition: TrainingExercise
   var originalDefinition: TrainingExercise? = nil
-  var id: String { definition.id }
+  var occurrenceID: String? = nil
+  var id: String { occurrenceID ?? definition.id }
   var sets = [HistoricalSetDraft()]
   var effort: Int?
   var originalEffort: Int?
@@ -44,8 +45,9 @@ private struct HistoricalExerciseDraft: Identifiable {
       return ManualWorkoutSet(durationMS: duration, weightGrams: grams, sourceID: set.sourceID)
     }
     return ManualWorkoutExercise(
-      catalogueID: id, tracking: definition.tracking,
-      sets: performances, feelingTenths: effort, variantID: definition.variantID)
+      catalogueID: definition.id, tracking: definition.tracking,
+      sets: performances, feelingTenths: effort, variantID: definition.variantID,
+      occurrenceID: occurrenceID)
   }
 }
 
@@ -78,6 +80,7 @@ struct ManualWorkoutEditor: View {
       initialValue: workout.exercises.map { exercise in
         HistoricalExerciseDraft(
           definition: exercise.definition, originalDefinition: exercise.definition,
+          occurrenceID: exercise.id,
           sets: exercise.sets.map { set in
             HistoricalSetDraft(
               performance: set.repetitions.map(String.init)
@@ -148,7 +151,7 @@ struct ManualWorkoutEditor: View {
             exercises.removeAll { !selected.contains($0.id) }
             for definition in availableExercises(snapshot)
             where selected.contains(definition.id)
-              && !exercises.contains(where: { $0.id == definition.id })
+              && !exercises.contains(where: { $0.definition.id == definition.id })
             {
               exercises.append(HistoricalExerciseDraft(definition: definition))
             }

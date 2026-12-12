@@ -58,8 +58,7 @@ extension RepsRepository {
     try WorkoutClock.validate(draft.performedAt)
     let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard draft.id == original.id, !name.isEmpty, draft.performedAt <= now,
-      !draft.exercises.isEmpty,
-      Set(draft.exercises.map(\.catalogueID)).count == draft.exercises.count
+      !draft.exercises.isEmpty
     else {
       throw TrainingError.invalid("Check the workout name, past date and exercises.")
     }
@@ -78,9 +77,27 @@ extension RepsRepository {
         """, [.text(draft.id)])
       let recordedRests = try database.query(
         "SELECT * FROM workout_rests WHERE workout_id=? ORDER BY rowid", [.text(draft.id)])
-      let definitions = try draft.exercises.map { entry -> TrainingExercise in
+      let previousOccurrences = try draft.exercises.map { entry -> WorkoutExercise? in
+        let matches = stored.exercises.filter { $0.definition.id == entry.catalogueID }
+        guard let occurrenceID = entry.occurrenceID else {
+          guard matches.count <= 1 else {
+            throw TrainingError.invalid("Open the editor again to identify the repeated exercise.")
+          }
+          return matches.first
+        }
+        guard let match = matches.first(where: { $0.id == occurrenceID }) else {
+          throw TrainingError.invalid("This exercise row has changed. Open the editor again.")
+        }
+        return match
+      }
+      let retainedIDs = previousOccurrences.compactMap { $0?.id }
+      guard Set(retainedIDs).count == retainedIDs.count else {
+        throw TrainingError.invalid("Each recorded exercise can be edited only once.")
+      }
+      let definitions = try zip(draft.exercises, previousOccurrences).map {
+        entry, prior -> TrainingExercise in
         let captured =
-          stored.exercises.first { $0.definition.id == entry.catalogueID }?.definition
+          prior?.definition
           ?? snapshot.exercises.first { $0.id == entry.catalogueID }
         guard let captured else {
           throw TrainingError.invalid("A selected exercise is no longer available.")
@@ -110,7 +127,7 @@ extension RepsRepository {
           }
           if let source = set.sourceID {
             guard sourceIDs.insert(source).inserted,
-              stored.exercises.first(where: { $0.definition.id == entry.catalogueID })?.sets
+              prior?.sets
                 .contains(where: { $0.id == source }) == true
             else {
               throw TrainingError.invalid("A set has changed. Open the editor again.")
@@ -131,11 +148,11 @@ extension RepsRepository {
       try database.execute("DELETE FROM workout_exercises WHERE workout_id=?", [.text(draft.id)])
       for (position, entry) in draft.exercises.enumerated() {
         let definition = definitions[position]
-        let prior = stored.exercises.first { $0.definition.id == entry.catalogueID }
+        let prior = previousOccurrences[position]
         let exerciseID = prior?.id ?? UUID().uuidString
         let pending = prior.flatMap { entry.preservesDecision(for: $0) ? $0 : nil }
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(definition.setCount),
@@ -148,7 +165,7 @@ extension RepsRepository {
             pending?.setEndedAt.map(SQLValue.integer) ?? .null,
             try WeightInventory.encode(pending?.setComponents), definition.bodyWeightPercentage.sql,
             (prior?.definition ?? definition).barEnabled == true ? .integer(1) : .null,
-            WorkoutRIR.rirSQL(entry.feelingTenths),
+            WorkoutRIR.rirSQL(entry.feelingTenths), prior?.assignmentID.map(SQLValue.text) ?? .null,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         if let prior, definition.variantID == prior.definition.variantID, let goal = prior.goal {
@@ -184,8 +201,9 @@ extension RepsRepository {
       for rest in recordedRests {
         let occurrenceID = try rest.text("exercise_id")
         guard let prior = stored.exercises.first(where: { $0.id == occurrenceID }),
-          let entry = draft.exercises.first(where: { $0.catalogueID == prior.definition.id })
+          let position = previousOccurrences.firstIndex(where: { $0?.id == occurrenceID })
         else { continue }
+        let entry = draft.exercises[position]
         let number = try rest.integer("after_set")
         if number > 0 {
           // Retain a recorded rest only while the same source set occupies its slot.

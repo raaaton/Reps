@@ -16,19 +16,22 @@ final class GoalMigrationTests: XCTestCase, @unchecked Sendable {
       "CREATE TABLE workout_sets(id TEXT,weight_grams INTEGER,load_components TEXT,duration_ms INTEGER,exercise_id TEXT)"
     )
     try db.execute("INSERT INTO workout_sets VALUES('old',2375,'snapshot',NULL,NULL)")
-    try db.execute(
-      "CREATE TABLE workout_exercises(id TEXT PRIMARY KEY,catalogue_id TEXT,set_started_at INTEGER)"
-    )
+    try db.execute(WorkoutSchema.statements[0])
+    try db.execute(WorkoutSchema.statements[3])
+    try db.execute("ALTER TABLE workout_exercises ADD COLUMN set_weight_grams INTEGER")
+    try db.execute("ALTER TABLE workout_exercises ADD COLUMN set_ended_at INTEGER")
+    try db.execute("ALTER TABLE workout_exercises ADD COLUMN set_load_components TEXT")
     try db.execute(
       "CREATE TABLE weight_items(id TEXT PRIMARY KEY,name TEXT,grams INTEGER,enabled INTEGER)")
     try db.execute("CREATE TABLE exercises(id TEXT PRIMARY KEY,set_count INTEGER)")
     try db.execute(
       "CREATE TABLE schedule_exercises(schedule_id TEXT,exercise_id TEXT,position INTEGER)")
+    try db.execute("CREATE TABLE schedules(id TEXT PRIMARY KEY)")
     try db.execute("CREATE TABLE preferences(id INTEGER PRIMARY KEY,rest_seconds INTEGER)")
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=5")
     _ = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 24)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 25)
     XCTAssertEqual(try db.query("SELECT count(*) AS n FROM exercise_goals").first?.integer("n"), 0)
     XCTAssertEqual(try db.query("SELECT count(*) AS n FROM workout_goals").first?.integer("n"), 0)
     XCTAssertEqual(

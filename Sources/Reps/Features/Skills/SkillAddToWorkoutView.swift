@@ -24,7 +24,7 @@ struct SkillAddToWorkoutView: View {
           }
           if snapshot.schedules.isEmpty { Text("Create a workout in Settings → Workouts first.") }
           if assignment.skillID == "l-sit",
-            snapshot.schedules.first(where: { $0.id == scheduleID })?.exerciseIDs.contains("l-sit")
+            snapshot.schedules.first(where: { $0.id == scheduleID })?.containsExercise("l-sit")
               == true
           {
             Text("This workout also contains L-sit as a strength exercise.").foregroundStyle(

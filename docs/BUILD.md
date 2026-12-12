@@ -1,5 +1,13 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 12 December 2026 — SideStore delivery
+
+Reps 1.5.16 is built as an unsigned Release IPA using xtool. On the iPhone,
+import the new IPA through SideStore over the existing SideStore installation.
+SQLite schema 25 retains existing row keys and recorded occurrences. Training
+JSON 14 retains repeated assignments and continues to accept old archives.
+[Implementation and verification](exec-plans/2026-12-12-repeated-workout-exercises.md)
+
 ## 5 December 2026 — reminders, reserve and bar 1.5.15 (137)
 
 SQLite schema 24, JSON v13 and CSV v5 retain previous effort and load records.
