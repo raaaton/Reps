@@ -183,8 +183,12 @@ struct ExerciseEditor: View {
         }
       }
       if !isNew {
-        Section("Progressions") {
-          NavigationLink("Progressions") { ExerciseVariantsView(exercise: draft) }
+        Section {
+          NavigationLink {
+            ExerciseVariantsView(exercise: draft)
+          } label: {
+            Label("Progressions", systemImage: "list.bullet.indent")
+          }
         }
       }
       if isNew {

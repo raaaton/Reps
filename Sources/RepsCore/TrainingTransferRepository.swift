@@ -121,6 +121,17 @@ extension RepsRepository {
       }
     }
     for workout in preview.incoming.workouts { try insertTransferredWorkout(workout) }
+    if preview.isRestoration {
+      try database.execute("DELETE FROM attendance_plan")
+      if let plan = final.configuration.attendancePlan {
+        for (day, mask) in plan {
+          try database.execute(
+            "INSERT INTO attendance_plan VALUES(?,?)", [.text(day), .integer(mask)])
+        }
+      } else {
+        try AttendancePlan.bootstrap(database)
+      }
+    }
     for practice in final.skillSessions { try writeSkillSession(practice) }
   }
   private func insertConfiguration(_ c: TrainingSnapshot) throws {

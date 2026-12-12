@@ -121,14 +121,16 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
     raw["version"] = 9
     let legacy = try TrainingArchive.decode(
       LegacyTrainingFixture.data(withJSONObject: removingNewTrainingFields(raw)))
-    XCTAssertEqual(legacy.contents, original.contents)
+    var expectedLegacy = original.contents
+    expectedLegacy.configuration.attendancePlan = nil
+    XCTAssertEqual(legacy.contents, expectedLegacy)
     let db = try SQLiteDatabase(path: path)
     try db.execute("DROP TABLE archived_exercises")
     try db.execute("PRAGMA user_version=20")
     let migrated = try RepsRepository(path: path)
     let preserved = try await migrated.exportTraining(now: now)
     XCTAssertEqual(preserved.contents, original.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 25)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 26)
   }
 
   func testTransferRejectsDuplicateOverlappingAndMalformedArchives() async throws {

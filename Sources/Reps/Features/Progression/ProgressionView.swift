@@ -28,8 +28,17 @@ struct ProgressionView: View {
           }.map(\.weekday))
         let days = TrainingAnalytics.attendance(
           history: summaries, scheduledWeekdays: scheduledWeekdays, ending: context.date,
-          photoCounts: vault.photoActivity?.countsByDay ?? [:])
+          photoCounts: vault.photoActivity?.countsByDay ?? [:],
+          attendancePlan: snapshot.attendancePlan)
         List {
+          Section("This Week") {
+            WeeklySummary(days: days.suffix(TrainingSnapshot.isoWeekday(on: context.date)))
+            NavigationLink {
+              HistoryView()
+            } label: {
+              Label("History", systemImage: "clock.arrow.circlepath")
+            }
+          }
           Section("Consistency") {
             StreakSummaryRow(
               days: WorkoutStreak.days(attendance: days, workoutsPerWeek: scheduledWeekdays.count))
@@ -42,9 +51,6 @@ struct ProgressionView: View {
             if let error = vault.photoActivityError {
               Text(error).font(.footnote).foregroundStyle(.secondary)
             }
-          }
-          Section {
-            SkillsNavigationRow()
           }
           Section {
             NavigationLink {
@@ -102,6 +108,7 @@ struct ProgressionView: View {
         }
         // Keep the native list out of the invalid deletion batch seen on iPhone.
         // Goal, attendance and timer updates retain identity and scroll position.
+        .listSectionSpacing(.compact)
         .id(snapshot.exercises.map(\.id).sorted())
       }
     }
@@ -178,12 +185,44 @@ struct ProgressionView: View {
   private var summaries: [WorkoutSummary] { TrainingAnalytics.summaries(in: store.workouts) }
 }
 
-private struct SkillsNavigationRow: View {
+struct SkillsNavigationRow: View {
   var body: some View {
     NavigationLink {
       SkillsView()
     } label: {
       Label("Skills", systemImage: "figure.gymnastics")
     }
+  }
+}
+
+private struct WeeklySummary: View {
+  let days: ArraySlice<AttendanceDay>
+  @Environment(\.dynamicTypeSize) private var size
+  var body: some View {
+    let workouts = days.flatMap(\.workouts).filter { $0.status == .completed }
+    let duration = workouts.reduce(0) { total, item in
+      total + max(0, ((item.endedAt ?? item.startedAt) - item.startedAt) / 60000)
+    }
+    let layout =
+      size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    layout {
+      value("\(workouts.count)", "Workouts")
+      value("\(workouts.reduce(0){ $0 + $1.setCount })", "Sets")
+      if !workouts.isEmpty
+        && workouts.allSatisfy({ $0.scheduleID != "manual" && ($0.endedAt ?? 0) > $0.startedAt })
+      {
+        value("\(duration)", "Minutes")
+      } else {
+        value("\(days.filter{$0.state == .completed}.count)", "Active days")
+      }
+    }.padding(.vertical, 6)
+  }
+  private func value(_ text: String, _ label: String) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(text).font(.title.weight(.semibold)).monospacedDigit()
+      Text(label).font(.subheadline).foregroundStyle(.secondary)
+    }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
   }
 }

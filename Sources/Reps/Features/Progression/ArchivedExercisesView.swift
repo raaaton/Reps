@@ -20,7 +20,7 @@ struct ArchivedExercisesView: View {
           ContentUnavailableView(
             "No Archived Exercises", systemImage: "archivebox",
             description: Text(
-              "Archive an exercise in Settings → Exercises to keep its results here."))
+              "Archive an exercise in Program → Exercises to keep its results here."))
         } else {
           ForEach(exercises) { exercise in
             NavigationLink {

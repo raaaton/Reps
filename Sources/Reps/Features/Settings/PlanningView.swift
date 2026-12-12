@@ -11,13 +11,15 @@ struct PlanningView: View {
   var body: some View {
     TrainingContent { snapshot in
       List {
-        Section {
+        Section("Weekly Schedule") {
           ForEach(snapshot.schedules) { schedule in
             Button {
               editing = schedule
             } label: {
               TrainingListRow(
-                title: schedule.name, subtitle: TrainingLabels.weekday(schedule.weekday),
+                title: schedule.name,
+                subtitle: TrainingLabels.weekday(schedule.weekday)
+                  + " · \(snapshot.exercises(for:schedule).count) exercises · \(snapshot.exercises(for:schedule).reduce(0){ $0 + $1.setCount }) sets",
                 status: schedule.isEnabled ? nil : "Disabled")
             }
             .buttonStyle(.plain)
@@ -37,11 +39,19 @@ struct PlanningView: View {
               "No Workouts", systemImage: "calendar",
               description: Text("Add a workout with the + button."))
           }
-        } footer: {
-          Text(
-            snapshot.schedules.count == 7
-              ? "All seven days are occupied. Delete a workout to free a day."
-              : "One workout per day. Tap a workout to edit it.")
+        }
+        Section("Library") {
+          NavigationLink {
+            ExercisesView()
+          } label: {
+            Label("Exercises", systemImage: "figure.strengthtraining.traditional")
+          }
+          SkillsNavigationRow()
+          NavigationLink {
+            WeightInventoryView()
+          } label: {
+            Label("Added Weight", systemImage: "backpack")
+          }
         }
       }
       .disabled(busy)
@@ -91,7 +101,7 @@ struct PlanningView: View {
         Text(error ?? "")
       }
     }
-    .navigationTitle("Workouts")
+    .navigationTitle("Program")
   }
 
   private func delete(_ schedule: TrainingSchedule) {
@@ -145,7 +155,7 @@ struct ScheduleEditor: View {
         ForEach(draft.exerciseIDs, id: \.self) { id in
           let exerciseID = draft.exerciseID(for: id)
           if let exercise = snapshot.definition(exerciseID: exerciseID) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
               WorkoutExerciseRow(
                 exercise: snapshot.definition(
                   exerciseID: exerciseID, variantID: draft.variantIDs[id])
@@ -172,7 +182,7 @@ struct ScheduleEditor: View {
                     Text(variant.displayName + (variant.isArchived ? " (Archived)" : "")).tag(
                       variant.id)
                   }
-                }.pickerStyle(.menu).moveDisabled(true).deleteDisabled(true)
+                }.pickerStyle(.menu).labelsHidden().moveDisabled(true).deleteDisabled(true)
               }
             }
             .swipeActions(edge: .trailing) {
@@ -257,7 +267,7 @@ struct ScheduleEditor: View {
           if !snapshot.exercises.contains(where: { $0.isEnabled }) {
             ContentUnavailableView(
               "No Active Exercises", systemImage: "figure.strengthtraining.traditional",
-              description: Text("Add or enable an exercise in Settings → Exercises."))
+              description: Text("Add or enable an exercise in Program → Exercises."))
           }
           ForEach(snapshot.exercises.filter(\.isEnabled)) { exercise in
             let count = draft.exerciseIDs.count { draft.exerciseID(for: $0) == exercise.id }

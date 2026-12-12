@@ -22,12 +22,12 @@ final class ReminderMigrationTests: XCTestCase, @unchecked Sendable {
     try db.execute("CREATE TABLE exercises(id TEXT PRIMARY KEY,set_count INTEGER)")
     try db.execute(
       "CREATE TABLE schedule_exercises(schedule_id TEXT,exercise_id TEXT,position INTEGER)")
-    try db.execute("CREATE TABLE schedules(id TEXT PRIMARY KEY)")
+    try db.execute("CREATE TABLE schedules(id TEXT PRIMARY KEY,weekday INTEGER,enabled INTEGER)")
     try db.execute("CREATE TABLE preferences(id INTEGER PRIMARY KEY,rest_seconds INTEGER)")
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=4")
     _ = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 25)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 26)
     let row = try db.query("SELECT * FROM notification_preferences").first
     XCTAssertEqual(try row?.integer("workouts_enabled"), 0)
     XCTAssertEqual(try row?.integer("photos_enabled"), 0)

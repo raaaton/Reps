@@ -22,7 +22,7 @@ struct SkillAddToWorkoutView: View {
           Picker("Workout", selection: $scheduleID) {
             ForEach(snapshot.schedules) { Text($0.name).tag($0.id) }
           }
-          if snapshot.schedules.isEmpty { Text("Create a workout in Settings → Workouts first.") }
+          if snapshot.schedules.isEmpty { Text("Create a workout in Program first.") }
           if assignment.skillID == "l-sit",
             snapshot.schedules.first(where: { $0.id == scheduleID })?.containsExercise("l-sit")
               == true

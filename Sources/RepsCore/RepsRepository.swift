@@ -140,6 +140,7 @@ public actor RepsRepository {
         }
       }
       try writeScheduleSkills(schedule)
+      try AttendancePlan.record(database)
       let added = schedule.exerciseIDs.filter { !(old?.exerciseIDs.contains($0) ?? false) }
       if !added.isEmpty {
         try LatestExerciseGoals.update(
@@ -227,6 +228,7 @@ public actor RepsRepository {
       // Foreign keys remove this schedule's assignments, never the exercise catalogue.
       try database.execute("DELETE FROM variant_goals WHERE schedule_id=?", [.text(id)])
       try database.execute("DELETE FROM schedules WHERE id=?", [.text(id)])
+      try AttendancePlan.record(database)
     }
   }
 
@@ -244,6 +246,7 @@ public actor RepsRepository {
     for schedule in emptied {
       try database.execute("UPDATE schedules SET enabled=0 WHERE id=?", [.text(schedule.id)])
     }
+    if !emptied.isEmpty { try AttendancePlan.record(database) }
     try database.execute(
       "DELETE FROM exercises WHERE id=? OR id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?)",
       [.text(id), .text(id)])
@@ -340,6 +343,10 @@ public actor RepsRepository {
         snapshot.schedules[index].goals[id] = goal?.assigned(to: target)
       }
     }
+    snapshot.attendancePlan = try Dictionary(
+      uniqueKeysWithValues: database.query("SELECT day,mask FROM attendance_plan").map {
+        (try $0.text("day"), try $0.integer("mask"))
+      })
     return snapshot
   }
 }

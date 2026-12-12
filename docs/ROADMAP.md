@@ -1,5 +1,12 @@
 # Reps — jalons natifs
 
+## 12 December 2026 — interface 1.5.17 (139)
+
+Today, Program, Progress and Settings, inline working sets, rest bar, dated
+attendance and searchable history implemented. Device acceptance pending.
+[Plan and verification](exec-plans/2026-12-12-interface.md)
+
+
 ## 12 December 2026 — repeated exercises, 1.5.16 (138)
 
 Each workout can include multiple rows for one exercise. Each row specifies its

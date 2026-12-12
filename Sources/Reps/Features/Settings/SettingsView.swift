@@ -10,18 +10,6 @@ struct SettingsView: View {
     List {
       Section("Training") {
         NavigationLink {
-          PlanningView()
-        } label: {
-          Label("Workouts", systemImage: "calendar")
-        }
-
-        NavigationLink {
-          ExercisesView()
-        } label: {
-          Label("Exercises", systemImage: "figure.strengthtraining.traditional")
-        }
-
-        NavigationLink {
           WeightInventoryView()
         } label: {
           Label("Added Weight", systemImage: "backpack")

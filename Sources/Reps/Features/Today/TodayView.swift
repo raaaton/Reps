@@ -8,7 +8,8 @@ struct TodayView: View {
     case schedule(String)
   }
 
-  @Environment(\.repsAccent) private var accentChoice
+  @State private var starting = false
+  @State private var startError: String?
   @EnvironmentObject private var store: TrainingStore
   @Binding var workoutReminder: WorkoutReminder?
   @State private var route: WorkoutRoute?
@@ -61,89 +62,97 @@ struct TodayView: View {
               .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
           }
-          if let schedule = snapshot.schedule(on: context.date) {
-            Section {
-              ForEach(snapshot.workoutAssignments(for: schedule)) { assignment in
-                let exercise = assignment.exercise
-                VStack(alignment: .leading, spacing: 4) {
-                  Text(exercise.displayName)
-                  ExerciseGoalRow(
-                    exercise: exercise, scheduleID: schedule.id,
-                    assignmentID: assignment.assignmentID)
-                }
-                .padding(.vertical, 2)
-              }
-            } header: {
-              Text(schedule.name)
-            }
-            Section {
-              NavigationLink {
-                RestSettingsView()
-              } label: {
-                LabeledContent("Between Sets", value: TrainingLabels.rest(snapshot.restSeconds))
-                  .foregroundStyle(.primary)
-              }
-            }
-            if store.workouts.active == nil && store.activeSkillPractice == nil {
-              let completed = completedWorkout(scheduleID: schedule.id, date: context.date)
-              Section {
-                if let completed {
+          if store.workouts.active == nil && store.activeSkillPractice == nil {
+            if let schedule = snapshot.schedule(on: context.date) {
+              let assignments = snapshot.workoutAssignments(for: schedule)
+              if let completed = completedWorkout(scheduleID: schedule.id, date: context.date) {
+                Section {
                   NavigationLink {
                     WorkoutHistoryDetail(workoutID: completed.id)
                   } label: {
-                    Label("Workout Complete", systemImage: "checkmark.circle")
+                    Label {
+                      VStack(alignment: .leading, spacing: 4) {
+                        Text(completed.name).font(.title2.bold())
+                        Text("Workout complete · \(completed.setCount) sets").font(.subheadline)
+                          .foregroundStyle(.secondary)
+                      }
+                    } icon: {
+                      Image(systemName: "checkmark.circle.fill").font(.title2)
+                    }
                   }
                   Button("Start Again", systemImage: "arrow.counterclockwise") {
                     restartScheduleID = schedule.id
                   }
-                } else {
-                  Button {
-                    route = WorkoutRoute(scheduleID: schedule.id, workoutID: nil)
-                  } label: {
-                    Label {
-                      Text("Prepare Workout")
-                    } icon: {
-                      Image(systemName: "play.fill").foregroundStyle(
-                        RepsAccentColors(accentChoice).ink)
-                    }.frame(maxWidth: .infinity)
+                }
+              } else {
+                Section {
+                  VStack(alignment: .leading, spacing: 6) {
+                    Text(schedule.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Text(
+                      "\(assignments.count) exercises · \(assignments.reduce(0){$0 + $1.exercise.setCount}) sets · \(TrainingLabels.rest(snapshot.restSeconds)) rest"
+                    )
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                      Button {
+                        start(schedule.id)
+                      } label: {
+                        WorkoutActionLabel(
+                          title: starting ? "Starting…" : "Start Workout", systemImage: "play.fill",
+                          isWorking: starting)
+                      }.repsProminentButton().controlSize(.large)
+                      Button("Prepare Workout", systemImage: "slider.horizontal.3") {
+                        route = WorkoutRoute(scheduleID: schedule.id, workoutID: nil)
+                      }.labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
+                        .controlSize(.large)
+                        .accessibilityHint("Adjust weights and stretching or review warm-up")
+                    }.padding(.top, 10).disabled(starting)
                   }
-                  .repsProminentButton().controlSize(.large)
-                  .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                  .listRowBackground(Color.clear)
+                }.listRowBackground(Color.clear).listRowInsets(
+                  EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                Section("Exercises") {
+                  ForEach(assignments) { assignment in
+                    ExerciseGoalRow(
+                      exercise: assignment.exercise, scheduleID: schedule.id,
+                      assignmentID: assignment.assignmentID, showsName: true)
+                  }
+                  NavigationLink {
+                    RestSettingsView()
+                  } label: {
+                    LabeledContent("Between Sets", value: TrainingLabels.rest(snapshot.restSeconds))
+                  }
                 }
               }
-            }
-          } else {
-            ContentUnavailableView(
-              "Rest Day", systemImage: "figure.cooldown",
-              description: Text("No workout scheduled for today.")
-            )
-            .listRowBackground(Color.clear)
-          }
-
-          Section("This Week") {
-            if snapshot.schedules.isEmpty {
-              Text("Add a workout in Settings → Workouts.").foregroundStyle(.secondary)
-            }
-            ForEach(snapshot.schedules) { schedule in
-              NavigationLink {
-                ScheduleDetailView(scheduleID: schedule.id)
-              } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                  Text(schedule.name).foregroundStyle(.primary)
-                  Text(
-                    "\(TrainingLabels.weekday(schedule.weekday))\(schedule.isEnabled ? "" : " · Disabled")"
-                  )
-                  .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+              Section {
+                VStack(alignment: .leading, spacing: 6) {
+                  Text("Rest Day").font(.largeTitle.bold())
+                  if let next = (1...7).compactMap({
+                    Calendar.current.date(byAdding: .day, value: $0, to: context.date)
+                  }).compactMap({ snapshot.schedule(on: $0) }).first {
+                    Text("Next · \(next.name) on \(TrainingLabels.weekday(next.weekday))")
+                      .foregroundStyle(.secondary)
+                  } else {
+                    Text("Plan a workout in Program.").foregroundStyle(.secondary)
+                  }
                 }
-              }
+              }.listRowBackground(Color.clear)
             }
           }
+          WorkoutWeek(snapshot: snapshot, today: context.date, history: store.workouts.history)
         }
         .listSectionSpacing(.compact)
       }
     }
     .navigationTitle("Today")
+    .navigationBarTitleDisplayMode(.inline)
+    .alert(
+      "Workout Not Started",
+      isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(startError ?? "")
+    }
     .onChange(of: store.pendingWorkoutID, initial: true) { _, _ in openLinkedWorkout() }
     .onChange(of: store.isReady) { _, _ in openLinkedWorkout() }
     .onChange(of: store.workouts.active?.id) { _, _ in openLinkedWorkout() }
@@ -177,6 +186,17 @@ struct TodayView: View {
       Button("Cancel", role: .cancel) { restartScheduleID = nil }
     } message: {
       Text("Your previous workout will remain in history. A new workout will be created.")
+    }
+  }
+  private func start(_ id: String) {
+    guard !starting else { return }
+    starting = true
+    Task {
+      defer { starting = false }
+      do {
+        let session = try await store.startWorkout(scheduleID: id, restart: false)
+        route = WorkoutRoute(scheduleID: nil, workoutID: session)
+      } catch { startError = error.localizedDescription }
     }
   }
   private func openLinkedWorkout() {
@@ -239,7 +259,7 @@ struct ScheduleDetailView: View {
           Section {
             LabeledContent("Rest", value: TrainingLabels.rest(snapshot.restSeconds))
           } footer: {
-            Text("Edit this workout in Settings → Workouts.")
+            Text("Edit this workout in Program.")
           }
         }
         .navigationTitle(schedule.name)

@@ -1,5 +1,15 @@
 # Reps — Product Specification
 
+12 December 2026 interface amendment
+
+Today starts the scheduled workout directly with optional preparation.
+Program owns scheduling, Skills and Exercises. Progress leads with a weekly
+summary, access to History and the attendance calendar. Settings retains
+preferences, reminders and privacy. A working repetition set can be recorded
+directly from ready state. Timed work still requires an explicit start.
+Calculate missed days against the schedule in effect on the local calendar day.
+
+
 12 December 2026 amendment
 
 A workout may repeat the same catalogue exercise. Each occurrence specifies

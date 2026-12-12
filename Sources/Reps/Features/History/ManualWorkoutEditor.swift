@@ -132,7 +132,7 @@ struct ManualWorkoutEditor: View {
             }
             .disabled(snapshot.exercises.isEmpty)
             if snapshot.exercises.isEmpty {
-              Text("Add an exercise in Settings → Exercises first.").foregroundStyle(
+              Text("Add an exercise in Program → Exercises first.").foregroundStyle(
                 .secondary)
             }
           }

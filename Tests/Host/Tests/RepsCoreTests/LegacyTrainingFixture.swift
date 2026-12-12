@@ -13,7 +13,9 @@ enum LegacyTrainingFixture {
     else {
       return try JSONSerialization.data(withJSONObject: object, options: options)
     }
-    for key in ["variants", "variantGoals", "identityAliases", "completedExerciseMerges"] {
+    for key in [
+      "attendancePlan", "variants", "variantGoals", "identityAliases", "completedExerciseMerges",
+    ] {
       config.removeValue(forKey: key)
     }
     if var schedules = config["schedules"] as? [[String: Any]] {

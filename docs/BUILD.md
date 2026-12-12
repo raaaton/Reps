@@ -1,5 +1,14 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 12 December 2026 — Reps 1.5.17 (139)
+
+SQLite 26 adds attendance_plan. JSON 15 includes the calendar changes.
+Restoring earlier archives reconstructs dates from matching completed workouts
+and today's enabled schedule. CSV imports preserve the local calendar plan.
+The connected build 138 uses a team-suffixed bundle identifier. Preserve
+its signing identity and existing container when updating.
+
+
 ## 12 December 2026 — SideStore delivery
 
 Reps 1.5.16 is built as an unsigned Release IPA using xtool. On the iPhone,

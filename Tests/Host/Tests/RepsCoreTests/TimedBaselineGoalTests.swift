@@ -61,7 +61,7 @@ extension TimedBaselineGoalTests {
     try await r.saveGoal(goal, original: nil, scheduleID: "legs")
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 14)
+    XCTAssertEqual(decoded.version, 15)
     let destination = try RepsRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)
     try await destination.applyTrainingImport(preview, now: now)
@@ -79,6 +79,8 @@ extension TimedBaselineGoalTests {
     object["version"] = 3
     let v3 = try TrainingArchive.decode(
       LegacyTrainingFixture.data(withJSONObject: removingNewTrainingFields(object)))
-    XCTAssertEqual(v3.contents, legacy.contents)
+    var expectedLegacy = legacy.contents
+    expectedLegacy.configuration.attendancePlan = nil
+    XCTAssertEqual(v3.contents, expectedLegacy)
   }
 }

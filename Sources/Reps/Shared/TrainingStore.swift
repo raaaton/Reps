@@ -179,7 +179,7 @@ final class TrainingStore: ObservableObject {
 
   func startWorkout(
     scheduleID: String, restart: Bool, loadOverrides: [String: AvailableLoad] = [:],
-    stretch: StretchMovement? = nil, stretchSeconds: Int = 30
+    stretch: StretchMovement? = nil, stretchSeconds: Int = 30, warmUpSets: Int? = nil
   )
     async throws -> String
   {
@@ -189,7 +189,8 @@ final class TrainingStore: ObservableObject {
     let feedbackBaseline = workouts
     let session = try await repository.startWorkout(
       scheduleID: scheduleID, now: WorkoutClock.now, restart: restart, loadOverrides: loadOverrides,
-      includeSupport: true, stretch: stretch, stretchSeconds: stretchSeconds)
+      includeSupport: true, stretch: stretch, stretchSeconds: stretchSeconds, warmUpSets: warmUpSets
+    )
     try await refreshState(repository, feedbackBaseline: feedbackBaseline)
     return session.id
   }
@@ -229,7 +230,9 @@ final class TrainingStore: ObservableObject {
     try await commit {
       try await $0.recordSet(
         workoutID: workout.id, exerciseID: exercise.id, number: exercise.sets.count + 1,
-        repetitions: repetitions, weightGrams: weightGrams, load: load, now: WorkoutClock.now)
+        repetitions: repetitions, weightGrams: weightGrams, load: load,
+        directVariantID: workout.phase == .readySet ? exercise.definition.variantID : nil,
+        now: WorkoutClock.now)
     }
   }
 
@@ -304,13 +307,17 @@ final class TrainingStore: ObservableObject {
     return try await repository.workout(id: id)
   }
 
-  func previousPerformance(exerciseID: String, excludingWorkoutID: String, variantID: String? = nil)
+  func previousPerformance(
+    exerciseID: String, excludingWorkoutID: String, variantID: String? = nil,
+    assignmentID: String? = nil
+  )
     async throws
     -> WorkoutExercise?
   {
     guard let repository else { throw TrainingError.storage }
     return try await repository.previousPerformance(
-      exerciseID: exerciseID, excludingWorkoutID: excludingWorkoutID, variantID: variantID)
+      exerciseID: exerciseID, excludingWorkoutID: excludingWorkoutID, variantID: variantID,
+      assignmentID: assignmentID)
   }
 
   func goalContext(

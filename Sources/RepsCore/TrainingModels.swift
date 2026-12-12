@@ -163,6 +163,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
   public var identityAliases: [ExerciseIdentityAlias] = []
   public var completedExerciseMerges: [String] = []
   public var archivedExercises: [TrainingExercise] = []
+  public var attendancePlan: [String: Int]?
   public var schedules: [TrainingSchedule]
   public var restSeconds: Int
   public var weightItems: [WeightItem] = []
@@ -197,7 +198,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case exercises, archivedExercises, variants, variantGoals, identityAliases,
-      completedExerciseMerges, schedules, restSeconds, weightItems, goals,
+      completedExerciseMerges, attendancePlan, schedules, restSeconds, weightItems, goals,
       stretchingEnabled, skills,
       skillProgress, maximumWeightObjects, backpackWeightGrams, barWeightGrams
   }
@@ -213,6 +214,7 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
       try c.decodeIfPresent([String].self, forKey: .completedExerciseMerges) ?? []
     archivedExercises =
       try c.decodeIfPresent([TrainingExercise].self, forKey: .archivedExercises) ?? []
+    attendancePlan = try c.decodeIfPresent([String: Int].self, forKey: .attendancePlan)
     schedules = try c.decode([TrainingSchedule].self, forKey: .schedules)
     restSeconds = try c.decode(Int.self, forKey: .restSeconds)
     weightItems = try c.decode([WeightItem].self, forKey: .weightItems)

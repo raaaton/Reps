@@ -127,6 +127,15 @@ extension TrainingTransfer {
       _ = try weight.validated(now: WorkoutClock.now)
     }
     let c = data.configuration
+    if let plan = c.attendancePlan {
+      guard !plan.isEmpty,
+        plan.allSatisfy({ day, mask in
+          day.utf8.count == 10
+            && day.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil
+            && TrainingAnalytics.date(for: day) != nil && (0...127).contains(mask)
+        })
+      else { throw invalid }
+    }
     guard c.exercises.count <= 1000, c.archivedExercises.count <= 1000, c.weightItems.count <= 1000,
       c.schedules.count <= 7,
       c.restSeconds > 0, (1...1000).contains(c.maximumWeightObjects), c.backpackWeightGrams > 0

@@ -4,7 +4,7 @@ enum TrainingSchema {
   static func migrate(_ database: SQLiteDatabase) throws {
     try database.transaction {
       let version = try database.query("PRAGMA user_version").first?.integer("user_version") ?? 0
-      guard version <= 25 else { throw TrainingError.newerSchema }
+      guard version <= 26 else { throw TrainingError.newerSchema }
       if version == 0 {
         for statement in statements { try database.execute(statement) }
         try seed(database)
@@ -235,7 +235,21 @@ enum TrainingSchema {
       }
     }
     let version = try database.query("PRAGMA user_version").first?.integer("user_version") ?? 0
-    guard version < 25 else { return }
+    if version < 25 { try migrateAssignments(database) }
+    if version < 26 {
+      try database.transaction {
+        try database.execute(
+          "CREATE TABLE IF NOT EXISTS attendance_plan(day TEXT PRIMARY KEY,mask INTEGER NOT NULL CHECK(mask BETWEEN 0 AND 127))"
+        )
+        if try database.query("SELECT day FROM attendance_plan LIMIT 1").isEmpty {
+          try AttendancePlan.bootstrap(database)
+        }
+        try database.execute("PRAGMA user_version=26")
+      }
+    }
+  }
+
+  private static func migrateAssignments(_ database: SQLiteDatabase) throws {
     // A table rebuild must retain the child rows of workout_exercises.
     try database.execute("PRAGMA foreign_keys=OFF")
     defer { try? database.execute("PRAGMA foreign_keys=ON") }

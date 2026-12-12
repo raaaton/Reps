@@ -3,206 +3,53 @@ import SwiftUI
 
 enum WorkoutInputField: Hashable { case repetitions, weight }
 
-struct ActiveSetForm: View {
+// A timed set stopped before choosing a load in an older version.
+struct StoppedTimedSetForm: View {
   @EnvironmentObject private var store: TrainingStore
   let workout: WorkoutSession
   let exercise: WorkoutExercise
-  @State private var repetitions = ""
-  @State private var load: AvailableLoad = .bodyweight
-  @State private var initialized = false
-  @State private var previousSet: WorkoutSet?
+  @State private var selected: AvailableLoad?
   @State private var saving = false
   @State private var error: String?
-  @FocusState.Binding var focused: WorkoutInputField?
 
-  private var frozenLoad: AvailableLoad? {
-    guard let grams = exercise.setWeightGrams else { return nil }
-    return AvailableLoad(grams: grams, components: exercise.setComponents ?? [])
+  private var frozen: AvailableLoad? {
+    exercise.setWeightGrams.map {
+      AvailableLoad(grams: $0, components: exercise.setComponents ?? [])
+    }
   }
-
-  private var canSaveLoad: Bool {
-    frozenLoad != nil || store.isLoadAvailable(load, for: exercise.definition)
+  private var load: AvailableLoad {
+    frozen ?? selected
+      ?? WorkoutInputDefaults.load(for: exercise, available: store.loads(for: exercise.definition))
   }
-
   var body: some View {
-    Group {
-      Section {
-        if let end = exercise.setEndedAt, let start = exercise.setStartedAt {
-          WorkoutTimerDisplay(value: WorkoutLabels.time(end - start), label: "Set duration")
-        } else {
-          LabeledContent("Repetitions") {
-            TextField("Count", text: $repetitions).keyboardType(.numberPad)
-              .multilineTextAlignment(.trailing).focused($focused, equals: .repetitions)
-              .accessibilityLabel("Repetitions Completed")
-          }
-        }
-        if let frozenLoad {
-          LabeledContent("Added Weight", value: "\(WorkoutLabels.weight(frozenLoad.grams)) kg")
-        } else {
-          WeightSelectionRow(selection: $load, exercise: exercise.definition)
-        }
-        if let previousSet {
-          LabeledContent("Last Time", value: WorkoutLabels.performance(previousSet)).font(
-            .subheadline
-          ).foregroundStyle(.secondary)
-        }
-        if let target = WorkoutInputDefaults.repetitionTarget(for: exercise),
-          exercise.definition.tracking == .repetitions
-        {
-          LabeledContent("Target for This Set", value: "\(target) repetitions").foregroundStyle(
-            .secondary)
-        }
-        if !canSaveLoad {
-          Text("This combination has changed. Choose the load you used.").font(.subheadline)
-            .foregroundStyle(.secondary)
-        }
-      } header: {
-        Text("Set \(exercise.sets.count + 1) of \(exercise.definition.setCount)")
+    Section {
+      if let end = exercise.setEndedAt, let start = exercise.setStartedAt {
+        WorkoutTimerDisplay(value: WorkoutLabels.time(end - start), label: "Set duration")
       }
-      .disabled(saving)
-      Section {
-        Button {
-          save(
-            confirmedReps: repetitions.isEmpty
-              ? WorkoutInputDefaults.repetitionTarget(for: exercise) : nil)
-        } label: {
-          WorkoutActionLabel(
-            title: saving
-              ? "Saving…"
-              : exercise.setEndedAt != nil
-                ? "Save Set"
-                : repetitions.isEmpty
-                  ? "Completed \(WorkoutInputDefaults.repetitionTarget(for: exercise) ?? 0) repetitions"
-                  : "Finish Set",
-            systemImage: "checkmark",
-            isWorking: saving)
-        }
-        .repsProminentButton().controlSize(.large)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .disabled(
-          saving || !canSaveLoad
-            || (exercise.definition.tracking == .repetitions && repetitions.isEmpty
-              && WorkoutInputDefaults.repetitionTarget(for: exercise) == nil)
-        )
-      } footer: {
-        Text(
-          frozenLoad != nil
-            ? "Save the timed set at the recorded load."
-            : exercise.setEndedAt != nil
-              ? "Choose the added weight, then save the set."
-              : exercise.definition.barEnabled == true
-                ? "The added weight includes the bar."
-                : "0 kg means bodyweight.")
+      if let frozen {
+        LabeledContent("Added Weight", value: "\(WorkoutLabels.weight(frozen.grams)) kg")
+      } else {
+        WeightSelectionRow(
+          selection: Binding(get: { load }, set: { selected = $0 }), exercise: exercise.definition)
       }
-      .disabled(saving)
-      .task {
-        if !initialized {
-          load =
-            frozenLoad
-            ?? WorkoutInputDefaults.load(
-              for: exercise, available: store.loads(for: exercise.definition))
-          initialized = true
+      Button {
+        guard !saving else { return }
+        saving = true
+        Task {
+          defer { saving = false }
+          do {
+            try await store.recordSet(
+              workout: workout, exercise: exercise, repetitions: nil, weightGrams: load.grams,
+              load: load)
+          } catch { self.error = error.localizedDescription }
         }
-        do {
-          let previous = try await store.previousPerformance(
-            exerciseID: exercise.definition.id, excludingWorkoutID: workout.id,
-            variantID: exercise.definition.variantID)
-          guard !Task.isCancelled else { return }
-          previousSet = previous?.sets.first { $0.number == exercise.sets.count + 1 }
-        } catch { self.error = error.localizedDescription }
+      } label: {
+        WorkoutActionLabel(title: "Save Set", systemImage: "checkmark", isWorking: saving)
       }
-      .alert(
-        "Set Not Saved",
-        isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
-      ) {
-        Button("OK", role: .cancel) { error = nil }
-      } message: {
-        Text(error ?? "")
-      }
-    }
-  }
-
-  private func save(confirmedReps: Int? = nil) {
-    guard !saving else { return }
-    focused = nil
-    saving = true
-    Task {
-      defer { saving = false }
-      do {
-        let selected = frozenLoad ?? load
-        let grams = selected.grams
-        let reps: Int?
-        if exercise.definition.tracking == .repetitions {
-          guard let parsed = confirmedReps ?? Int(repetitions), parsed > 0 else {
-            throw TrainingError.invalid("Enter at least one repetition.")
-          }
-          reps = parsed
-        } else {
-          reps = nil
-        }
-        try await store.recordSet(
-          workout: workout, exercise: exercise, repetitions: reps, weightGrams: grams,
-          load: selected)
-      } catch { self.error = error.localizedDescription }
-    }
-  }
-}
-
-struct RestControls: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  let rest: WorkoutRest
-  let nextSet: Int
-  let busy: Bool
-  let action: (RestAction) -> Void
-
-  var body: some View {
-    Group {
-      Section {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          let remaining = rest.remaining(at: Int(context.date.timeIntervalSince1970 * 1000))
-          // Round up so the last fraction of a second does not read 0:00 early.
-          let countdown = WorkoutLabels.time(
-            remaining / 1000 * 1000 + (remaining % 1000 == 0 ? 0 : 1000))
-          WorkoutTimerDisplay(value: countdown, label: "Rest time remaining")
-        }
-      } header: {
-        Text(rest.status == .paused ? "Rest Paused" : "Rest")
-      }
-      Section {
-        VStack(spacing: 12) {
-          Button {
-            action(rest.status == .paused ? .resume : .pause)
-          } label: {
-            Label {
-              Text(rest.status == .paused ? "Resume Rest" : "Pause")
-            } icon: {
-              if rest.status == .paused {
-                Image(systemName: "play.fill")
-              } else {
-                Image(systemName: "pause.fill").foregroundStyle(.black)
-              }
-            }
-            .tint(.black)
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-            .frame(maxWidth: .infinity)
-          }
-          .repsAnimation(value: rest.status)
-          .repsProminentButton().controlSize(.large)
-          Button {
-            action(.skip)
-          } label: {
-            Label("Skip Rest", systemImage: "forward.end.fill").frame(maxWidth: .infinity)
-          }
-          .buttonStyle(.bordered).controlSize(.large)
-        }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-      } footer: {
-        Text("Up next: set \(nextSet).")
-      }
-      .disabled(busy)
-    }
+      .repsProminentButton().controlSize(.large)
+      .disabled(frozen == nil && !store.isLoadAvailable(load, for: exercise.definition))
+      if let error { Text(error) }
+    }.disabled(saving)
   }
 }
 

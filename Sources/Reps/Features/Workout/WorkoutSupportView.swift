@@ -9,6 +9,7 @@ struct WorkoutSupportPreview: View {
   let stretchingEnabled: Bool
   @Binding var stretch: StretchMovement?
   @Binding var stretchSeconds: Int
+  @Binding var warmUpSets: Int?
   private var plan: WorkoutSupport? {
     var exercise = WorkoutExercise(
       id: first.id, definition: first, sets: [], feelingTenths: nil,
@@ -24,10 +25,15 @@ struct WorkoutSupportPreview: View {
     return try? WorkoutSupport.make(
       first: exercise, restSeconds: restSeconds,
       stretch: stretch ?? .suggested(firstID: first.id), stretchSeconds: stretchSeconds,
-      stretchingEnabled: stretchingEnabled)
+      stretchingEnabled: stretchingEnabled, warmUpSets: warmUpSets)
   }
   var body: some View {
     Section("Warm-up") {
+      Picker("Sets", selection: $warmUpSets) {
+        Text("Automatic").tag(Int?.none)
+        Text("1 set").tag(Optional(1))
+        Text("2 sets").tag(Optional(2))
+      }
       if let step = plan?.steps.first {
         LabeledContent(first.name, value: "\(step.count) × \(supportTarget(step))")
         Text("Bodyweight only · \(TrainingLabels.rest(restSeconds)) rest before working sets")
@@ -75,7 +81,7 @@ struct WorkoutSupportFlowView: View {
   @FocusState private var editing: Bool
   var body: some View {
     List {
-      if workout.phase == .resting, let rest = workout.rest {
+      if workout.phase == .resting, workout.rest != nil {
         Section {
           Text(workout.currentSupport?.kind == .warmUp ? "Warm-up" : "Warm-up Complete")
             .font(.title2).fontWeight(.semibold)
@@ -86,10 +92,7 @@ struct WorkoutSupportFlowView: View {
           )
           .foregroundStyle(.secondary)
         }.listRowBackground(Color.clear)
-        RestControls(rest: rest, nextSet: workout.currentSupport?.number ?? 1, busy: busy) {
-          action in
-          perform { try await store.changeRest(id: rest.id, action: action) }
-        }
+
       } else if let step = workout.currentSupport {
         Section {
           Text(
@@ -153,12 +156,30 @@ struct WorkoutSupportFlowView: View {
           }.listRowBackground(Color.clear)
         }
       }
+      if !workout.workFinished {
+        Section("Working Sets") {
+          ForEach(workout.exercises) { exercise in
+            VStack(alignment: .leading, spacing: 4) {
+              Text(exercise.definition.displayName).font(.headline)
+              Text(TrainingLabels.target(exercise.definition)).font(.subheadline).foregroundStyle(
+                .secondary)
+            }
+          }
+        }
+      }
       if let error { Section { Text(error).foregroundStyle(.secondary) } }
       if let message = store.liveActivityMessage {
         Section {
           Text(message).foregroundStyle(.secondary)
           Button("Retry Live Activity") { Task { await store.refreshLiveActivity(retry: true) } }
         }
+      }
+    }
+    .safeAreaInset(edge: .bottom) {
+      if workout.phase == .resting, let rest = workout.rest {
+        RestBar(rest: rest, nextSet: workout.currentSupport?.number ?? 1) { action in
+          perform { try await store.changeRest(id: rest.id, action: action) }
+        }.disabled(busy)
       }
     }
     .listSectionSpacing(.compact)

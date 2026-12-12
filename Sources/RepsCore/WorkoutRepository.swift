@@ -4,7 +4,7 @@ extension RepsRepository {
   public func startWorkout(
     scheduleID: String, now: Int, calendar: Calendar = .current, restart: Bool = false,
     loadOverrides: [String: AvailableLoad] = [:], includeSupport: Bool = false,
-    stretch: StretchMovement? = nil, stretchSeconds: Int = 30
+    stretch: StretchMovement? = nil, stretchSeconds: Int = 30, warmUpSets: Int? = nil
   ) throws -> WorkoutSession {
     try WorkoutClock.validate(now)
     return try database.transaction {
@@ -94,7 +94,8 @@ extension RepsRepository {
             WorkoutSupport.make(
               first: first, restSeconds: session.restSeconds,
               stretch: stretch ?? StretchMovement.suggested(firstID: first.definition.id),
-              stretchSeconds: stretchSeconds, stretchingEnabled: snapshot.stretchingEnabled),
+              stretchSeconds: stretchSeconds, stretchingEnabled: snapshot.stretchingEnabled,
+              warmUpSets: warmUpSets),
             workoutID: id)
         }
       }
@@ -216,13 +217,14 @@ extension RepsRepository {
 
   public func recordSet(
     workoutID: String, exerciseID: String, number: Int, repetitions: Int?, weightGrams: Int,
-    load: AvailableLoad? = nil, now: Int
+    load: AvailableLoad? = nil, directVariantID: String? = nil, now: Int
   ) throws {
     try WorkoutClock.validate(now)
     try database.transaction {
       try recordSetInTransaction(
         workoutID: workoutID, exerciseID: exerciseID, number: number,
-        repetitions: repetitions, weightGrams: weightGrams, load: load, now: now)
+        repetitions: repetitions, weightGrams: weightGrams, load: load,
+        directVariantID: directVariantID, now: now)
     }
   }
 
@@ -260,7 +262,7 @@ extension RepsRepository {
 
   private func recordSetInTransaction(
     workoutID: String, exerciseID: String, number: Int, repetitions: Int?, weightGrams: Int,
-    load: AvailableLoad? = nil, now: Int
+    load: AvailableLoad? = nil, directVariantID: String? = nil, now: Int
   ) throws {
     let workout = try readWorkout(id: workoutID)
     // Repeated delivery of the same completed action must never record the next set.
@@ -270,12 +272,19 @@ extension RepsRepository {
       return
     }
     let exercise = try expectedExercise(workout, exerciseID)
-    guard workout.phase(at: now) == .activeSet || workout.phase(at: now) == .completedSet,
-      number == exercise.sets.count + 1,
-      let start = exercise.setStartedAt
-    else { throw staleAction }
+    guard number == exercise.sets.count + 1 else { throw staleAction }
     let completedAt = exercise.setEndedAt ?? now
-    guard now >= completedAt, completedAt > start else { throw invalidClock }
+    let phase = workout.phase(at: now)
+    if let directVariantID {
+      guard phase == .readySet, exercise.definition.tracking == .repetitions,
+        exercise.definition.variantID == directVariantID, load != nil
+      else { throw staleAction }
+      try validateChronology(workout, now: now)
+    } else {
+      guard phase == .activeSet || phase == .completedSet, let start = exercise.setStartedAt
+      else { throw staleAction }
+      guard now >= completedAt, completedAt > start else { throw invalidClock }
+    }
     guard weightGrams >= 0 else {
       throw TrainingError.invalid("Added weight cannot be negative.")
     }
@@ -292,6 +301,7 @@ extension RepsRepository {
       duration = nil
     } else {
       reps = nil
+      guard let start = exercise.setStartedAt else { throw staleAction }
       duration = completedAt - start
     }
     let added = exercise.setWeightGrams ?? weightGrams
@@ -404,7 +414,8 @@ extension RepsRepository {
   }
 
   public func previousPerformance(
-    exerciseID: String, excludingWorkoutID: String, variantID: String? = nil
+    exerciseID: String, excludingWorkoutID: String, variantID: String? = nil,
+    assignmentID: String? = nil
   ) throws
     -> WorkoutExercise?
   {
@@ -414,12 +425,13 @@ extension RepsRepository {
           """
           SELECT e.* FROM workout_exercises e JOIN workouts w ON e.workout_id=w.id
           WHERE (e.catalogue_id=? OR e.catalogue_id IN (SELECT source_id FROM exercise_identity_aliases WHERE exercise_id=?) OR e.id IN (SELECT v.exercise_id FROM workout_variants v JOIN exercise_variants d ON d.id=v.variant_id WHERE d.exercise_id=?)) AND COALESCE((SELECT variant_id FROM workout_variants v WHERE v.exercise_id=e.id),e.catalogue_id||':base')=? AND w.status='completed' AND (e.feeling_tenths IS NOT NULL OR e.workout_rir IS NOT NULL) AND w.id!=?
-          ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,e.position DESC LIMIT 1
+          ORDER BY w.day_key DESC,w.started_at DESC,w.rowid DESC,
+            CASE WHEN e.assignment_id=? THEN 0 ELSE 1 END,e.position DESC LIMIT 1
           """,
           [
             .text(exerciseID), .text(exerciseID), .text(exerciseID),
             .text(variantID ?? ExerciseVariant.baseID(for: exerciseID)),
-            .text(excludingWorkoutID),
+            .text(excludingWorkoutID), assignmentID.map(SQLValue.text) ?? .null,
           ]
         ).first
       else { return nil }

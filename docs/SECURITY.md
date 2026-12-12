@@ -1,5 +1,13 @@
 # Optional portable Private Vault backup — 2 November 2026
 
+## 12 December 2026 — attendance history
+
+Local training backups now include effective local dates and weekday masks
+for workout planning. This information stays in the training database and
+training archive. The vault, keychain, photo counts and notification payloads
+gain no new data fields. Existing vault locking on tab changes remains in place.
+
+
 ## 21 November 2026 — explicit historical retagging
 
 The progression change validates the selected stable ID against the historical

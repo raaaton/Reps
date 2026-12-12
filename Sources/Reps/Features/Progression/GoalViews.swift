@@ -23,6 +23,7 @@ struct ExerciseGoalRow: View {
   let exercise: TrainingExercise
   var scheduleID: String? = nil
   var assignmentID: String? = nil
+  var showsName = false
   @State private var context: GoalContext?
   @State private var editing = false
   @State private var error: String?
@@ -36,10 +37,16 @@ struct ExerciseGoalRow: View {
         Button {
           editing = true
         } label: {
-          HStack(alignment: .firstTextBaseline) {
+          HStack {
             VStack(alignment: .leading, spacing: 4) {
+              if showsName {
+                Text(exercise.name).font(.headline).foregroundStyle(.primary)
+                if let variant = exercise.variant, variant.displayName != exercise.name {
+                  Text(variant.displayName).font(.subheadline).foregroundStyle(.secondary)
+                }
+              }
               if let goal = context.adopted {
-                Text("Goal").font(.caption).foregroundStyle(.secondary)
+                if !showsName { Text("Goal").font(.caption).foregroundStyle(.secondary) }
                 GoalDescription(goal: goal).font(.subheadline).foregroundStyle(.primary)
                 if !context.isAvailable {
                   Text("Review needed: load unavailable.").font(.caption).foregroundStyle(
@@ -58,7 +65,11 @@ struct ExerciseGoalRow: View {
         }.buttonStyle(.plain)
           .accessibilityHint("Review the goal, suggestion or customize")
       } else if let error {
+        if showsName { Text(exercise.displayName) }
         Text(error).font(.subheadline).foregroundStyle(.secondary)
+      } else if showsName {
+        Text(exercise.displayName).font(.headline)
+        Text(TrainingLabels.target(exercise)).font(.subheadline).foregroundStyle(.secondary)
       }
     }
     .repsAnimation(value: context?.adopted)

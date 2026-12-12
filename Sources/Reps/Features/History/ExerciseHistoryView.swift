@@ -2,6 +2,7 @@ import RepsCore
 import SwiftUI
 
 struct ExerciseHistoryIndex: View {
+  var query = ""
   @EnvironmentObject private var store: TrainingStore
   @State private var exercises: [TrainingExercise] = []
   @State private var loading = true
@@ -18,7 +19,13 @@ struct ExerciseHistoryIndex: View {
           description: Text("Your recorded exercises will appear here.")
         ).listRowBackground(Color.clear)
       } else {
-        ForEach(exercises) { exercise in
+        let matches = exercises.filter {
+          query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
+        }
+        if matches.isEmpty {
+          ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+        }
+        ForEach(matches) { exercise in
           NavigationLink(exercise.name) { ExerciseHistoryView(exercise: exercise) }
         }
       }

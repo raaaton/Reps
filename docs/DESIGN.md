@@ -1,5 +1,27 @@
 # Reps — design et interactions
 
+## 12 December 2026 — workout, program and progress
+
+The four native tabs reflect the user's chosen hierarchy. Program occupies the
+old History position. Progress and Settings keep their reminder destinations.
+The Today action stays above the exercise list. A seven-day strip opens dated
+results or the upcoming plan. After completion, show the result and a confirmed
+restart. Preparation keeps its own start action pinned to the bottom.
+
+For working sets, the active row pairs previous added kg × reps with the
+current load picker, numeric field and checkmark. A blank field accepts the
+displayed goal. Recorded rows open correction. At larger Dynamic Type sizes,
+fields stack. The rest bar uses the persisted deadline. The active exercise
+leads, followed by upcoming exercises and expandable completed results.
+The weekly summary counts completed workouts and sets. It uses active days
+when a duration is unavailable. Month groups and search narrow History results.
+
+These are Reps choices informed by Apple's [tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars),
+[entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data)
+and [lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables),
+the supplied RepFlow reference and [Hevy's logging flow](https://www.hevyapp.com/hevy-tutorial/).
+
+
 ## 12 December 2026 — repeated exercises in workouts
 
 Add Exercises uses native list buttons and shows how many times each exercise

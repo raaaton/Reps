@@ -22,9 +22,9 @@ struct RepsTabView: View {
         .labelStyle(RepsLabelStyle())
       }
 
-      Tab("History", systemImage: "clock.arrow.circlepath", value: 1) {
+      Tab("Program", systemImage: "calendar", value: 1) {
         NavigationStack {
-          HistoryView()
+          PlanningView()
         }
         .id(navigationRevisions[1])
         .labelStyle(RepsLabelStyle())

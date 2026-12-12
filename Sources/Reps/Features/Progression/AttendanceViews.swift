@@ -10,67 +10,75 @@ struct AttendanceGrid: View {
   private var target: Double { max(28, cell) }
   private var weeks: Int { (days.count + 6) / 7 }
   var body: some View {
-    GeometryReader { geometry in
-      let fittingWeeks = max(1, Int((geometry.size.width + 3) / (target + 3)))
-      let emptyWeeks = max(0, fittingWeeks - weeks)
-      ScrollView(.horizontal) {
-        HStack(alignment: .top, spacing: 3) {
-          ForEach(0..<emptyWeeks, id: \.self) { _ in
-            VStack(spacing: 3) {
-              ForEach(0..<7, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 3)
-                  .fill(Color.secondary.opacity(0.15))
-                  .frame(width: cell, height: cell)
-                  .frame(width: target, height: target)
-              }
-            }
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-          }
-          ForEach(0..<weeks, id: \.self) { week in
-            VStack(spacing: 3) {
-              ForEach(0..<7, id: \.self) { weekday in
-                let index = week * 7 + weekday
-                if days.indices.contains(index) {
-                  let day = days[index]
-                  Button {
-                    choose(day)
-                  } label: {
-                    ZStack {
-                      RoundedRectangle(cornerRadius: 3).fill(
-                        day.state == .completed
-                          ? RepsAccentColors(accentChoice).fill : Color.secondary.opacity(0.15))
-                      if day.photoCount > 0 {
-                        Image(systemName: "camera.fill")
-                          .font(.system(size: cell * 0.55, weight: .semibold))
-                          .foregroundStyle(.white)
-                          .accessibilityHidden(true)
-                      } else if day.state == .missed || day.state == .completed {
-                        Image(systemName: day.state == .completed ? "checkmark" : "xmark")
-                          .font(.system(size: cell * 0.5, weight: .bold))
-                          .foregroundStyle(
-                            day.state == .completed
-                              ? RepsAccentColors(accentChoice).ink : Color.primary
-                          )
-                          .accessibilityHidden(true)
-                      }
-                    }
+    HStack(spacing: 4) {
+      VStack(spacing: 3) {
+        ForEach(1...7, id: \.self) { day in
+          Text(String(TrainingLabels.weekday(day).prefix(2))).font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary).frame(height: target)
+        }
+      }.accessibilityHidden(true)
+      GeometryReader { geometry in
+        let fittingWeeks = max(1, Int((geometry.size.width + 3) / (target + 3)))
+        let emptyWeeks = max(0, fittingWeeks - weeks)
+        ScrollView(.horizontal) {
+          HStack(alignment: .top, spacing: 3) {
+            ForEach(0..<emptyWeeks, id: \.self) { _ in
+              VStack(spacing: 3) {
+                ForEach(0..<7, id: \.self) { _ in
+                  RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.secondary.opacity(0.15))
                     .frame(width: cell, height: cell)
                     .frame(width: target, height: target)
-                    .contentShape(Rectangle())
+                }
+              }
+              .accessibilityHidden(true)
+              .allowsHitTesting(false)
+            }
+            ForEach(0..<weeks, id: \.self) { week in
+              VStack(spacing: 3) {
+                ForEach(0..<7, id: \.self) { weekday in
+                  let index = week * 7 + weekday
+                  if days.indices.contains(index) {
+                    let day = days[index]
+                    Button {
+                      choose(day)
+                    } label: {
+                      ZStack {
+                        RoundedRectangle(cornerRadius: 3).fill(
+                          day.state == .completed
+                            ? RepsAccentColors(accentChoice).fill : Color.secondary.opacity(0.15))
+                        if day.photoCount > 0 {
+                          Image(systemName: "camera.fill")
+                            .font(.system(size: cell * 0.55, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .accessibilityHidden(true)
+                        } else if day.state == .missed || day.state == .completed {
+                          Image(systemName: day.state == .completed ? "checkmark" : "xmark")
+                            .font(.system(size: cell * 0.5, weight: .bold))
+                            .foregroundStyle(
+                              day.state == .completed
+                                ? RepsAccentColors(accentChoice).ink : Color.primary
+                            )
+                            .accessibilityHidden(true)
+                        }
+                      }
+                      .frame(width: cell, height: cell)
+                      .frame(width: target, height: target)
+                      .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(WorkoutLabels.day(day.key)), \(day.activitySummary)")
+                  } else {
+                    Color.clear.frame(width: target, height: target).accessibilityHidden(true)
                   }
-                  .buttonStyle(.plain)
-                  .accessibilityLabel("\(WorkoutLabels.day(day.key)), \(day.activitySummary)")
-                } else {
-                  Color.clear.frame(width: target, height: target).accessibilityHidden(true)
                 }
               }
             }
           }
+          .frame(minWidth: geometry.size.width, alignment: .trailing)
         }
-        .frame(minWidth: geometry.size.width, alignment: .trailing)
+        .defaultScrollAnchor(.trailing).scrollIndicators(.hidden)
       }
-      .defaultScrollAnchor(.trailing)
     }
     .frame(height: 7 * target + 6 * 3)
   }

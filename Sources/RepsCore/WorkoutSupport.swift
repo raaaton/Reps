@@ -64,7 +64,7 @@ public struct WorkoutSupport: Codable, Equatable, Sendable {
   }
   public static func make(
     first: WorkoutExercise, restSeconds: Int, stretch: StretchMovement,
-    stretchSeconds: Int, stretchingEnabled: Bool = true
+    stretchSeconds: Int, stretchingEnabled: Bool = true, warmUpSets: Int? = nil
   ) throws -> Self {
     guard restSeconds > 0, !stretchingEnabled || (5...600).contains(stretchSeconds) else {
       throw TrainingError.invalid("Choose a stretch duration from 5 to 600 seconds.")
@@ -73,7 +73,10 @@ public struct WorkoutSupport: Codable, Equatable, Sendable {
     guard !overflow else { throw TrainingError.invalid("The rest duration is too long.") }
     let d = first.definition
     let weighted = (first.goal?.load.grams ?? 0) > 0
-    let count = weighted ? 1 : 2
+    let count = warmUpSets ?? (weighted ? 1 : 2)
+    guard (1...2).contains(count) else {
+      throw TrainingError.invalid("Choose one or two warm-up sets.")
+    }
     let reps = first.goal?.repetitions?.first ?? d.minimumReps ?? 1
     let seconds = d.durationSeconds
     let (configuredMS, targetOverflow) = (seconds ?? 0).multipliedReportingOverflow(by: 1000)

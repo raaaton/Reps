@@ -1,3 +1,14 @@
+## Program and inline set logging — 1.5.17 (139)
+
+Start from **Today** or use the sliders to review warm-up, stretching and loads.
+Open **Program** to edit the week and exercise library. **Progress → History**
+groups workouts by month and supports search. Progress also shows this week's
+totals and the calendar. Schedule changes now take effect by date.
+
+For working sets, select the added weight, enter reps or accept the target
+and tap the checkmark. Tap a recorded row to correct it during rest.
+Timed exercises retain the countdown. [Design and checks](docs/exec-plans/2026-12-12-interface.md)
+
 ## Repeated exercises in workouts — 1.5.16 (138)
 
 In **Settings → Workouts → Add Exercises**, tap an exercise once per row

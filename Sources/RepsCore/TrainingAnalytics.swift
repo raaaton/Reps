@@ -8,6 +8,7 @@ public struct AttendanceDay: Identifiable, Sendable {
   public let state: AttendanceState
   public let workouts: [WorkoutSummary]
   public let photoCount: Int
+  public var plannedCount: Int? = nil
 }
 public struct TrendSample: Identifiable, Sendable {
   public let id: String
@@ -44,7 +45,8 @@ public enum TrainingAnalytics {
   }
   public static func attendance(
     history: [WorkoutSummary], scheduledWeekdays: Set<Int> = [], ending: Date, weeks: Int? = nil,
-    calendar: Calendar = .current, photoCounts: [String: Int] = [:]
+    calendar: Calendar = .current, photoCounts: [String: Int] = [:],
+    attendancePlan: [String: Int]? = nil
   ) -> [AttendanceDay] {
     var local = Calendar(identifier: .gregorian)
     local.timeZone = calendar.timeZone
@@ -73,21 +75,32 @@ public enum TrainingAnalytics {
       start = monday
     }
     var result: [AttendanceDay] = []
+    var changes = (attendancePlan ?? [:]).sorted { $0.key > $1.key }
+    var mask = 0
     var day = start
     while day <= end {
       let key = WorkoutClock.dayKey(Int(day.timeIntervalSince1970 * 1000), calendar: local)
+      while let change = changes.last, change.key <= key {
+        mask = change.value
+        changes.removeLast()
+      }
+      let weekday = TrainingSnapshot.isoWeekday(on: day, calendar: local)
+      let scheduled =
+        attendancePlan == nil
+        ? scheduledWeekdays.contains(weekday) : mask & (1 << (weekday - 1)) != 0
       let entries = grouped[key] ?? []
       let state: AttendanceState =
         entries.contains { $0.status == .completed }
         ? .completed
         : firstCompleted.map {
           day >= $0 && day < end
-            && scheduledWeekdays.contains(TrainingSnapshot.isoWeekday(on: day, calendar: local))
+            && scheduled
         } == true ? .missed : .neutral
       result.append(
         AttendanceDay(
           key: key, date: day, state: state, workouts: entries,
-          photoCount: max(0, photoCounts[key] ?? 0)))
+          photoCount: max(0, photoCounts[key] ?? 0),
+          plannedCount: attendancePlan == nil ? nil : mask.nonzeroBitCount))
       guard let next = local.date(byAdding: .day, value: 1, to: day), next > day else { break }
       day = next
     }

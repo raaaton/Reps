@@ -5,6 +5,14 @@ struct HistoryView: View {
   @EnvironmentObject private var store: TrainingStore
   @State private var adding = false
   @State private var byExercise = false
+  @State private var query = ""
+  private var months: [(key: String, values: [WorkoutSummary])] {
+    let source = store.workouts.history.filter {
+      query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.dayKey.contains(query)
+    }
+    return Dictionary(grouping: source, by: { String($0.dayKey.prefix(7)) })
+      .map { (key: $0.key, values: $0.value) }.sorted { $0.key > $1.key }
+  }
   @State private var deleting: WorkoutSummary?
   @State private var busy = false
   @State private var error: String?
@@ -18,9 +26,8 @@ struct HistoryView: View {
             Text("Exercises").tag(true)
           }.pickerStyle(.segmented)
         }.listRowBackground(Color.clear)
-        Section { NavigationLink("Skill Practices") { SkillHistoryView() } }
         if byExercise {
-          ExerciseHistoryIndex()
+          ExerciseHistoryIndex(query: query)
         } else {
           if store.workouts.history.isEmpty {
             ContentUnavailableView(
@@ -30,32 +37,62 @@ struct HistoryView: View {
             )
             .listRowBackground(Color.clear)
           }
-          ForEach(store.workouts.history) { workout in
-            NavigationLink {
-              WorkoutHistoryDetail(workoutID: workout.id)
-            } label: {
-              VStack(alignment: .leading, spacing: 4) {
-                Text(workout.name).font(.headline).foregroundStyle(.primary)
-                Text("\(WorkoutLabels.day(workout.dayKey)) · \(workout.setCount) sets")
-                  .font(.subheadline).foregroundStyle(.secondary)
-                if workout.status == .cancelled {
-                  Text("Canceled").font(.caption).foregroundStyle(.secondary)
+          if !store.workouts.history.isEmpty && months.isEmpty {
+            ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+          }
+          ForEach(months, id: \.key) { month in
+            Section {
+              ForEach(month.values) { workout in
+                NavigationLink {
+                  WorkoutHistoryDetail(workoutID: workout.id)
+                } label: {
+                  HStack(spacing: 16) {
+                    if let date = TrainingAnalytics.date(for: workout.dayKey) {
+                      VStack(spacing: 1) {
+                        Text(date, format: .dateTime.weekday(.abbreviated)).font(
+                          .caption.weight(.medium)
+                        ).foregroundStyle(.secondary)
+                        Text(date, format: .dateTime.day()).font(.title3.weight(.semibold))
+                          .monospacedDigit()
+                      }.frame(minWidth: 40)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                      Text(workout.name).font(.headline)
+                      Text(
+                        "\(workout.setCount) sets"
+                          + (workout.status == .cancelled ? " · Canceled" : "")
+                      )
+                      .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                  }.padding(.vertical, 2)
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                  Button("Delete", systemImage: "trash", role: .destructive) { deleting = workout }
+                    .tint(.red)
+                    .labelStyle(.titleAndIcon)
+                }
+                .contextMenu {
+                  RepsDestructiveButton("Delete", systemImage: "trash") { deleting = workout }
                 }
               }
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-              Button("Delete", systemImage: "trash", role: .destructive) { deleting = workout }
-                .tint(.red)
-                .labelStyle(.titleAndIcon)
-            }
-            .contextMenu {
-              RepsDestructiveButton("Delete", systemImage: "trash") { deleting = workout }
+            } header: {
+              if let date = TrainingAnalytics.date(for: month.key + "-01") {
+                Text(date, format: .dateTime.month(.wide).year())
+              }
             }
           }
         }
       }
+      .listSectionSpacing(.compact)
       .disabled(busy)
       .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          NavigationLink {
+            SkillHistoryView()
+          } label: {
+            Label("Skill Practices", systemImage: "figure.gymnastics")
+          }
+        }
         ToolbarItem(placement: .primaryAction) {
           Button("Add Workout", systemImage: "plus") { adding = true }.tint(.white)
             .disabled(busy)
@@ -71,7 +108,7 @@ struct HistoryView: View {
         Button("Cancel", role: .cancel) { deleting = nil }
       } message: { workout in
         Text(
-          "“\(workout.name)” from \(WorkoutLabels.day(workout.dayKey)) and all its sets will be deleted from history. Workouts and exercises in Settings will be kept."
+          "“\(workout.name)” from \(WorkoutLabels.day(workout.dayKey)) and all its sets will be deleted from history. Your program will be kept."
         )
       }
       .alert(
@@ -84,6 +121,8 @@ struct HistoryView: View {
       }
     }
     .navigationTitle("History")
+    .searchable(text: $query, prompt: byExercise ? "Find an exercise" : "Workout or date")
+    .onChange(of: byExercise) { query = "" }
   }
 
   private func delete(_ workout: WorkoutSummary) {

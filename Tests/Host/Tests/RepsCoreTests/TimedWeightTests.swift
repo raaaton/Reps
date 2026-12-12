@@ -134,13 +134,14 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
       "INSERT INTO workout_exercises VALUES('past-ex','past','chin-ups','Ancien nom','repetitions',1,8,12,NULL,0,67,NULL)",
       "INSERT INTO workout_sets VALUES('past-set','past-ex',1,9,NULL,2750,\(now - 40_000))",
       "CREATE TABLE exercises(id TEXT PRIMARY KEY,set_count INTEGER)",
+      "CREATE TABLE schedules(id TEXT PRIMARY KEY,weekday INTEGER,enabled INTEGER)",
       "CREATE TABLE schedule_exercises(schedule_id TEXT,exercise_id TEXT,position INTEGER)",
       "CREATE TABLE preferences(id INTEGER PRIMARY KEY,rest_seconds INTEGER)",
       "INSERT INTO preferences VALUES(1,180)",
       "PRAGMA user_version=2",
     ] { try old.execute(sql) }
     let repository = try RepsRepository(path: path)
-    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 25)
+    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 26)
     var current = try await repository.workout(id: "active")
     XCTAssertEqual(current.currentExercise?.setStartedAt, now + 7000)
     XCTAssertNil(current.currentExercise?.setWeightGrams)

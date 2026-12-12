@@ -32,7 +32,7 @@ struct WeightSelectionRow: View {
   }
 }
 
-private struct LoadPicker: View {
+struct LoadPicker: View {
   @Environment(\.dismiss) private var dismiss
   let loads: [AvailableLoad]
   let selected: AvailableLoad

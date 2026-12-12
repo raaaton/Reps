@@ -83,7 +83,9 @@ struct ExerciseProgressView: View {
             }
           }.pickerStyle(.menu)
         }
-        ChartPeriodPicker(selection: $period)
+        Picker("Period", selection: $period) {
+          ForEach(ChartPeriod.allCases) { Text($0.label).tag($0) }
+        }.pickerStyle(.menu)
         if typeSize >= .xxxLarge {
           metricPicker.pickerStyle(.menu)
         } else {
@@ -92,7 +94,7 @@ struct ExerciseProgressView: View {
             metricPicker.pickerStyle(.menu)
           }.frame(maxWidth: .infinity)
         }
-      }.listRowBackground(Color.clear)
+      }.listRowSeparator(.hidden).listRowBackground(Color.clear)
       if loading && projection == nil {
         Section { ProgressView("Loading workouts…") }
       } else if let error, projection == nil {
@@ -125,6 +127,8 @@ struct ExerciseProgressView: View {
                   .secondary)
               }
             }
+            Text(TrendPresentation.title(displayedMetric)).font(.subheadline.weight(.medium))
+              .foregroundStyle(.secondary).listRowSeparator(.hidden)
             ExerciseTrendChart(
               points: points, metric: displayedMetric, selectedIndex: $selectedIndex
             )
@@ -132,15 +136,10 @@ struct ExerciseProgressView: View {
             .overlay(alignment: .topTrailing) {
               if loading { ProgressView().accessibilityLabel("Updating chart") }
             }
-            Text(
-              displayedMetric == .volume
-                ? "The curve shows average volume per set, from oldest to newest."
-                : "Recorded exercises are evenly spaced from oldest to newest."
-            ).font(
-              .caption
-            ).foregroundStyle(.secondary)
-            Text(TrendPresentation.unitDescription(displayedMetric)).font(.caption).foregroundStyle(
-              .secondary)
+            DisclosureGroup("How it’s calculated") {
+              Text(TrendPresentation.unitDescription(displayedMetric))
+              Text("Results are evenly spaced, oldest to newest.")
+            }.font(.subheadline).foregroundStyle(.secondary)
             if displayedMetric == .volume, summaryTotal == 0 {
               Text(
                 "Without added weight, this volume is 0 kg. Use Repetitions to follow bodyweight results."
@@ -202,6 +201,7 @@ struct ExerciseProgressView: View {
         }
       }
     }
+    .listSectionSpacing(.compact)
     .contentMargins(.top, 8, for: .scrollContent)
     .navigationTitle(exercise.name).navigationBarTitleDisplayMode(.inline)
     .onChange(of: selectedVariantID) { _, _ in

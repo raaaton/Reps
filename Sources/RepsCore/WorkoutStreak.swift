@@ -4,7 +4,8 @@ public enum WorkoutStreak {
   public static func days(
     attendance: [AttendanceDay], workoutsPerWeek: Int, calendar: Calendar = .current
   ) -> Int {
-    guard (1...7).contains(workoutsPerWeek), let last = attendance.last else { return 0 }
+    guard let last = attendance.last, last.plannedCount != nil || (1...7).contains(workoutsPerWeek)
+    else { return 0 }
     var start: Date?
     var missed = 0
     for day in attendance {
@@ -15,7 +16,7 @@ public enum WorkoutStreak {
       case .missed:
         if start != nil {
           missed += 1
-          if missed >= workoutsPerWeek {
+          if missed >= (day.plannedCount ?? workoutsPerWeek) {
             start = nil
             missed = 0
           }
