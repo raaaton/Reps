@@ -160,6 +160,13 @@ private struct WorkoutPreparationView: View {
 }
 
 struct WorkoutSessionView: View {
+  private struct LoadSelection: Identifiable {
+    let id = UUID()
+    let exercise: TrainingExercise
+    let selected: AvailableLoad
+    let onSelect: (AvailableLoad) -> Void
+  }
+  @State private var loadSelection: LoadSelection?
   @EnvironmentObject private var store: TrainingStore
   let workoutID: String
   @State private var correcting: WorkoutSet?
@@ -176,6 +183,78 @@ struct WorkoutSessionView: View {
   }
 
   var body: some View {
+    sessionContent
+      .repsAnimation(value: session?.status)
+      .disabled(store.workouts.active?.id != workoutID && terminal?.status == .active)
+      .onChange(of: store.workouts.active, initial: true) { _, active in
+        // Keep the last rendered content while loading the saved terminal summary.
+        if let active, active.id == workoutID { terminal = active }
+      }
+      .toolbarVisibility(session?.phase == .resting ? .hidden : .visible, for: .navigationBar)
+      .navigationTitle(
+        session?.phase == .completed
+          ? "Workout Complete"
+          : session?.phase == .cancelled ? "Workout Canceled" : session?.name ?? "Workout"
+      )
+      .toolbar {
+        ToolbarItemGroup(placement: .keyboard) {
+          Spacer()
+          Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
+            focused = nil
+          }.tint(.white)
+            .labelStyle(.iconOnly)
+        }
+        if session?.status == .active {
+          ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+              RepsDestructiveButton("Cancel Workout", systemImage: "stop.fill") {
+                confirmCancel = true
+              }
+            } label: {
+              Label("Options", systemImage: "ellipsis")
+            }.tint(.white)
+              .disabled(busy)
+          }
+        }
+      }
+      .repsConfirmation(
+        "Cancel Workout?", isPresented: $confirmCancel
+      ) {
+        Button("Cancel Workout", role: .destructive) {
+          perform { try await store.cancelWorkout(id: workoutID) }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Recorded sets will remain in history. The rest timer will stop.")
+      }
+      .alert(
+        "Action Not Saved",
+        isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })
+      ) {
+        Button("OK", role: .cancel) { actionError = nil }
+      } message: {
+        Text(actionError ?? "")
+      }
+      .sheet(item: $loadSelection) { selection in
+        LoadPicker(
+          loads: store.loadChoices(retaining: selection.selected, for: selection.exercise),
+          selected: selection.selected,
+          onClose: { loadSelection = nil },
+          onSelect: selection.onSelect)
+      }
+      .sheet(item: $correcting) { set in
+        if let exercise = session?.exercises.first(where: {
+          $0.sets.contains(where: { $0.id == set.id })
+        }) {
+          SetCorrectionEditor(workoutID: workoutID, exerciseID: exercise.id, set: set)
+        }
+      }
+      .task(id: store.workouts.active?.id == workoutID) {
+        if store.workouts.active?.id != workoutID { await loadTerminal() }
+      }
+  }
+
+  private var sessionContent: some View {
     Group {
       if let session {
         switch session.phase {
@@ -216,8 +295,7 @@ struct WorkoutSessionView: View {
               }
               .listRowBackground(Color.clear)
               if exercise.definition.tracking == .repetitions {
-                SetLog(workout: session, exercise: exercise, focused: $focused) { correcting = $0 }
-                  .id([exercise.id, exercise.definition.variantID])
+                setLog(for: session, exercise: exercise)
               }
               switch session.phase {
               case .readySet:
@@ -293,6 +371,7 @@ struct WorkoutSessionView: View {
               }
             }
             .id(exercise.id)
+            .modifier(RestBackdrop(active: session.phase == .resting))
             .safeAreaInset(edge: .bottom) {
               if session.phase == .resting, let rest = session.rest {
                 RestBar(rest: rest, nextSet: exercise.sets.count + 1) { action in
@@ -319,66 +398,18 @@ struct WorkoutSessionView: View {
         ProgressView("Loading…")
       }
     }
-    .repsAnimation(value: session?.status)
-    .disabled(store.workouts.active?.id != workoutID && terminal?.status == .active)
-    .onChange(of: store.workouts.active, initial: true) { _, active in
-      // Keep the last rendered content while loading the saved terminal summary.
-      if let active, active.id == workoutID { terminal = active }
-    }
-    .navigationTitle(
-      session?.phase == .completed
-        ? "Workout Complete"
-        : session?.phase == .cancelled ? "Workout Canceled" : session?.name ?? "Workout"
+  }
+
+  private func setLog(for workout: WorkoutSession, exercise: WorkoutExercise) -> some View {
+    SetLog(
+      workout: workout, exercise: exercise, focused: $focused,
+      chooseLoad: { load, onSelect in
+        loadSelection = LoadSelection(
+          exercise: exercise.definition, selected: load, onSelect: onSelect)
+      },
+      correct: { correcting = $0 }
     )
-    .toolbar {
-      ToolbarItemGroup(placement: .keyboard) {
-        Spacer()
-        Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
-          focused = nil
-        }.tint(.white)
-          .labelStyle(.iconOnly)
-      }
-      if session?.status == .active {
-        ToolbarItem(placement: .topBarTrailing) {
-          Menu {
-            RepsDestructiveButton("Cancel Workout", systemImage: "stop.fill") {
-              confirmCancel = true
-            }
-          } label: {
-            Label("Options", systemImage: "ellipsis")
-          }.tint(.white)
-            .disabled(busy)
-        }
-      }
-    }
-    .repsConfirmation(
-      "Cancel Workout?", isPresented: $confirmCancel
-    ) {
-      Button("Cancel Workout", role: .destructive) {
-        perform { try await store.cancelWorkout(id: workoutID) }
-      }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Recorded sets will remain in history. The rest timer will stop.")
-    }
-    .alert(
-      "Action Not Saved",
-      isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })
-    ) {
-      Button("OK", role: .cancel) { actionError = nil }
-    } message: {
-      Text(actionError ?? "")
-    }
-    .sheet(item: $correcting) { set in
-      if let exercise = session?.exercises.first(where: {
-        $0.sets.contains(where: { $0.id == set.id })
-      }) {
-        SetCorrectionEditor(workoutID: workoutID, exerciseID: exercise.id, set: set)
-      }
-    }
-    .task(id: store.workouts.active?.id == workoutID) {
-      if store.workouts.active?.id != workoutID { await loadTerminal() }
-    }
+    .id([exercise.id, exercise.definition.variantID])
   }
 
   private func perform(_ operation: @escaping @MainActor () async throws -> Void) {

@@ -9,11 +9,11 @@ struct SetLog: View {
   let workout: WorkoutSession
   let exercise: WorkoutExercise
   @FocusState.Binding var focused: WorkoutInputField?
+  let chooseLoad: (AvailableLoad, @escaping (AvailableLoad) -> Void) -> Void
   let correct: (WorkoutSet) -> Void
   @State private var previous: WorkoutExercise?
   @State private var referenceError: String?
   @State private var selected: AvailableLoad?
-  @State private var choosing = false
   @State private var input = ""
   @State private var saving = false
   @State private var error: String?
@@ -54,9 +54,12 @@ struct SetLog: View {
               if let done {
                 Button("Edit · \(WorkoutLabels.performance(done))") { correct(done) }
               } else if number == current && ready {
-                WeightSelectionRow(
-                  selection: Binding(get: { load }, set: { selected = $0 }),
-                  exercise: exercise.definition)
+                Button(action: openLoadPicker) {
+                  LabeledContent(
+                    "Added Weight",
+                    value: load.grams == 0 ? "Bodyweight" : "\(WorkoutLabels.weight(load.grams)) kg"
+                  )
+                }.buttonStyle(.borderless)
                 LabeledContent("Reps") { field }
                 confirm
               } else {
@@ -81,10 +84,7 @@ struct SetLog: View {
             columns {
               Text("\(number)").foregroundStyle(.tint).bold()
               reference(last)
-              Button {
-                focused = nil
-                choosing = true
-              } label: {
+              Button(action: openLoadPicker) {
                 Text(WorkoutLabels.weight(load.grams)).frame(maxWidth: .infinity, minHeight: 44)
                   .background(.quaternary, in: .rect(cornerRadius: 10))
               }.buttonStyle(.borderless)
@@ -124,11 +124,6 @@ struct SetLog: View {
       }
     }
     .disabled(saving)
-    .sheet(isPresented: $choosing) {
-      LoadPicker(
-        loads: store.loadChoices(retaining: load, for: exercise.definition), selected: load
-      ) { selected = $0 }
-    }
     .task(id: store.historyRevision) {
       do {
         let value = try await store.previousPerformance(
@@ -146,6 +141,11 @@ struct SetLog: View {
     } message: {
       Text(error ?? "")
     }
+  }
+
+  private func openLoadPicker() {
+    focused = nil
+    chooseLoad(load) { selected = $0 }
   }
 
   private func columns<A: View, B: View, C: View, D: View, E: View>(

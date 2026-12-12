@@ -50,7 +50,7 @@ struct AttendanceGrid: View {
                         if day.photoCount > 0 {
                           Image(systemName: "camera.fill")
                             .font(.system(size: cell * 0.55, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(day.state == .completed ? Color.black : Color.white)
                             .accessibilityHidden(true)
                         } else if day.state == .missed || day.state == .completed {
                           Image(systemName: day.state == .completed ? "checkmark" : "xmark")

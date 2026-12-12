@@ -36,13 +36,14 @@ struct LoadPicker: View {
   @Environment(\.dismiss) private var dismiss
   let loads: [AvailableLoad]
   let selected: AvailableLoad
+  var onClose: (() -> Void)? = nil
   let onSelect: (AvailableLoad) -> Void
   var body: some View {
     NavigationStack {
       List(loads) { load in
         Button {
           onSelect(load)
-          dismiss()
+          close()
         } label: {
           HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
@@ -62,10 +63,18 @@ struct LoadPicker: View {
       .navigationTitle("Added Weight").navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
+          Button("Cancel", systemImage: "xmark", action: close).tint(.white).labelStyle(
             .iconOnly)
         }
       }
     }
   }
+  private func close() {
+    if let onClose {
+      onClose()
+    } else {
+      dismiss()
+    }
+  }
+
 }

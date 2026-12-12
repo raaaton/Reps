@@ -1,3 +1,9 @@
+## Workout controls — 1.5.18 (140)
+
+The added-weight picker stays inside the workout. The rest bar dims the screen
+and blocks workout controls until the timer runs out or you tap **Skip**.
+Progress photos use a black camera icon on completed workout days.
+
 ## Program and inline set logging — 1.5.17 (139)
 
 Start from **Today** or use the sliders to review warm-up, stretching and loads.

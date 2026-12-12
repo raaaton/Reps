@@ -68,9 +68,25 @@ struct RestBar: View {
         Button(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") {
           action(paused ? .resume : .pause)
         }.labelStyle(.iconOnly).buttonBorderShape(.circle).buttonStyle(.bordered)
-        Button("Skip Rest", systemImage: "forward.end.fill") { action(.skip) }.buttonStyle(
-          .bordered)
+        Button("Skip", systemImage: "forward.end.fill") { action(.skip) }
+          .buttonStyle(.bordered).accessibilityLabel("Skip rest")
       }.controlSize(.large)
     }.padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
+  }
+}
+
+struct RestBackdrop: ViewModifier {
+  let active: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .allowsHitTesting(!active)
+      .accessibilityHidden(active)
+      .overlay {
+        if active {
+          Color.black.opacity(0.5).ignoresSafeArea(edges: .top)
+            .accessibilityHidden(true)
+        }
+      }
   }
 }

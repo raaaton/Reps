@@ -175,6 +175,7 @@ struct WorkoutSupportFlowView: View {
         }
       }
     }
+    .modifier(RestBackdrop(active: workout.phase == .resting))
     .safeAreaInset(edge: .bottom) {
       if workout.phase == .resting, let rest = workout.rest {
         RestBar(rest: rest, nextSet: workout.currentSupport?.number ?? 1) { action in

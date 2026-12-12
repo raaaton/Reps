@@ -78,3 +78,15 @@ et comparée octet par octet dans Firefox → Downloads. L’iPhone utilise
 la build 138 avec suffixe d’équipe. Aucune signature, installation ou
 modification du profil. La mise à jour et la validation physique restent
 à faire avec l’identité existante.
+
+## Correctif 1.5.18 (140)
+
+La séance pilote la feuille du sélecteur de lest de la série active. Choisir
+une charge, annuler ou balayer la feuille doit laisser la séance ouverte.
+Pendant le repos, le contenu est assombri et bloqué, et le bandeau garde les
+commandes de pause, reprise et Skip. L’icône photo est noire sur les cases
+du calendrier qui correspondent à une séance terminée.
+
+Lint Swift, 507 tests hôte réussis et un ignoré, 13 tests de métadonnées,
+compilation iOS et inspection Release réussis. L’IPA unsigned a été copiée
+et relue par USB dans Firefox → Downloads. La build installée reste 139.
