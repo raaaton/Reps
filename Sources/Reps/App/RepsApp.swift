@@ -88,14 +88,18 @@ struct RepsApp: App {
             }
           }
         }
-        .onChange(of: scenePhase) { _, phase in
-          switch phase {
-          case .active: vault.foreground()
-          case .inactive: vault.cover()
-          case .background: vault.background()
-          @unknown default: vault.background()
+        .onChange(of: scenePhase, initial: true) { previous, phase in
+          if previous != phase {
+            switch phase {
+            case .active: vault.foreground()
+            case .inactive: vault.cover()
+            case .background: vault.background()
+            @unknown default: vault.background()
+            }
           }
-          if phase == .active, !runsVideoProbe {
+          guard phase == .active, !runsVideoProbe else { return }
+          Task { await LocalReminderCoordinator.shared.requestPermissionOnLaunch() }
+          if previous != phase {
             Task { await store.reload() }
           }
         }

@@ -64,6 +64,7 @@ final class LocalReminderCoordinator: ObservableObject {
   @Published private(set) var count = 0
   @Published private(set) var error: String?
   @Published private(set) var navigationRequest: ReminderNavigationRequest?
+  private var checkedLaunchAuthorization = false
   private let transport = NativeReminderTransport()
   private lazy var synchronizer = ReminderSynchronizer(transport: transport) {
     let repository = try await RepsRuntime.shared.repository()
@@ -76,14 +77,26 @@ final class LocalReminderCoordinator: ObservableObject {
     count = result.count
     error = result.error
   }
-  func requestPermissionIfNeeded() async throws {
-    authorization = await transport.authorization()
-    if authorization.mayRequest {
-      _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [
-        .alert, .sound,
-      ])
-      authorization = await transport.authorization()
+  func requestPermissionOnLaunch() async {
+    guard !checkedLaunchAuthorization else { return }
+    checkedLaunchAuthorization = true
+    do {
+      if try await requestPermissionIfNeeded() {
+        await refresh()
+      }
+    } catch {
+      checkedLaunchAuthorization = false
     }
+  }
+  @discardableResult
+  func requestPermissionIfNeeded() async throws -> Bool {
+    authorization = await transport.authorization()
+    guard authorization.mayRequest else { return false }
+    _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [
+      .alert, .sound,
+    ])
+    authorization = await transport.authorization()
+    return true
   }
   func clearBodyWeightReminder(dayKey: String) async {
     let identifiers = [ReminderPlanner.bodyWeightIdentifier(dayKey: dayKey)]

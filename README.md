@@ -1,3 +1,8 @@
+## Notification permission — 1.5.19 (141)
+
+Reps asks for notification permission on opening if iOS has no decision for
+this installation. Choose which reminders to schedule in **Settings → Notifications**.
+
 ## Workout controls — 1.5.18 (140)
 
 The added-weight picker stays inside the workout. The rest bar dims the screen

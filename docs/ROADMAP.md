@@ -1,5 +1,11 @@
 # Reps — jalons natifs
 
+## 18 December 2026 — notification permission 1.5.19 (141)
+
+Reps requests authorization on the first foreground opening if iOS has no
+decision for the installed app. Reminder preferences remain opt-in. Test on
+iPhone with an undecided installation and with a previously granted permission.
+
 ## 12 December 2026 — interface 1.5.17 (139)
 
 Today, Program, Progress and Settings, inline working sets, rest bar, dated

@@ -1,5 +1,13 @@
 # Reps — design et interactions
 
+## 18 December 2026 — notification permission
+
+Show the native iOS authorization prompt on first opening when authorization is
+undetermined. iOS remembers the answer. Individual reminders remain opt-in in
+Settings → Notifications. This timing is a Reps choice. Apple's guidance favors
+asking when the person can see the purpose of the notifications.
+[Asking permission to use notifications](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications)
+
 ## 12 December 2026 — workout, program and progress
 
 The four native tabs reflect the user's chosen hierarchy. Program occupies the

@@ -1,5 +1,13 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 18 December 2026 — Reps 1.5.19 (141)
+
+The app and widget use matching version and build numbers. Deliver the unsigned
+IPA through the existing SideStore installation to preserve its app identity.
+On iPhone, verify that opening with an undecided iOS permission shows the native
+prompt, that reopening after either answer leaves the choice in place, and that
+the test notification arrives after granting access.
+
 ## 12 December 2026 — Reps 1.5.17 (139)
 
 SQLite 26 adds attendance_plan. JSON 15 includes the calendar changes.
