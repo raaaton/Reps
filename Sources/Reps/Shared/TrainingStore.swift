@@ -178,7 +178,8 @@ final class TrainingStore: ObservableObject {
   func consumeBodyWeightEntryRequest() { bodyWeightEntryRequest = nil }
 
   func startWorkout(
-    scheduleID: String, restart: Bool, loadOverrides: [String: AvailableLoad] = [:],
+    scheduleID: String, restartingWorkoutID: String? = nil,
+    loadOverrides: [String: AvailableLoad] = [:],
     stretch: StretchMovement? = nil, stretchSeconds: Int = 30, warmUpSets: Int? = nil
   )
     async throws -> String
@@ -188,7 +189,8 @@ final class TrainingStore: ObservableObject {
     workoutGeneration += 1
     let feedbackBaseline = workouts
     let session = try await repository.startWorkout(
-      scheduleID: scheduleID, now: WorkoutClock.now, restart: restart, loadOverrides: loadOverrides,
+      scheduleID: scheduleID, now: WorkoutClock.now, restartingWorkoutID: restartingWorkoutID,
+      loadOverrides: loadOverrides,
       includeSupport: true, stretch: stretch, stretchSeconds: stretchSeconds, warmUpSets: warmUpSets
     )
     try await refreshState(repository, feedbackBaseline: feedbackBaseline)

@@ -63,7 +63,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(observed2, 4500)
     try await finishSecond(reopened, w.id)
     let next = try await reopened.startWorkout(
-      scheduleID: "pull-abs", now: now + 10000, restart: true)
+      scheduleID: "pull-abs", now: now + 10000, restartingWorkoutID: w.id)
     XCTAssertEqual(next.currentExercise?.goal?.load.grams, 4500)
     XCTAssertEqual(next.currentExercise?.goal?.repetitions, [8])
   }

@@ -15,7 +15,7 @@ struct TodayView: View {
   @State private var route: WorkoutRoute?
   @State private var reminderDetail: ReminderDetail?
   @State private var skillPracticeID: String?
-  @State private var restartScheduleID: String?
+  @State private var restartSource: WorkoutSummary?
 
   init(workoutReminder: Binding<WorkoutReminder?>) {
     _workoutReminder = workoutReminder
@@ -81,7 +81,7 @@ struct TodayView: View {
                     }
                   }
                   Button("Start Again", systemImage: "arrow.counterclockwise") {
-                    restartScheduleID = schedule.id
+                    restartSource = completed
                   }
                 }
               } else {
@@ -175,16 +175,16 @@ struct TodayView: View {
     .repsConfirmation(
       "Start Again?",
       isPresented: Binding(
-        get: { restartScheduleID != nil }, set: { if !$0 { restartScheduleID = nil } })
-    ) {
+        get: { restartSource != nil }, set: { if !$0 { restartSource = nil } }),
+      presenting: restartSource
+    ) { source in
       Button("Start Again") {
-        if let id = restartScheduleID {
-          route = WorkoutRoute(scheduleID: id, workoutID: nil, restart: true)
-        }
-        restartScheduleID = nil
+        route = WorkoutRoute(
+          scheduleID: source.scheduleID, workoutID: nil, restartingWorkoutID: source.id)
+        restartSource = nil
       }
-      Button("Cancel", role: .cancel) { restartScheduleID = nil }
-    } message: {
+      Button("Cancel", role: .cancel) { restartSource = nil }
+    } message: { _ in
       Text("Your previous workout will remain in history. A new workout will be created.")
     }
   }
@@ -194,7 +194,7 @@ struct TodayView: View {
     Task {
       defer { starting = false }
       do {
-        let session = try await store.startWorkout(scheduleID: id, restart: false)
+        let session = try await store.startWorkout(scheduleID: id)
         route = WorkoutRoute(scheduleID: nil, workoutID: session)
       } catch { startError = error.localizedDescription }
     }

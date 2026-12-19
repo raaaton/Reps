@@ -1,5 +1,17 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 19 December 2026 — Reps 1.5.21 (143)
+
+Start Again carries the original workout ID from Today through preparation.
+The repository checks the original status, schedule, day and end time before
+creating an attempt. A regular start still resumes an active workout. The
+cancellation of a valid second attempt leaves the completed row intact.
+
+Strict Swift lint, 498 XCTest cases (one skipped), 10 Swift Testing cases,
+13 metadata checks and the native build and unsigned IPA inspection passed.
+The IPA was copied to Firefox → Downloads and verified by reading it back
+over USB. Installation uses the existing AltStore signing identity.
+
 ## 19 December 2026 — Reps 1.5.20 (142)
 
 A private IPA embeds a first-launch repair of one existing workout row.

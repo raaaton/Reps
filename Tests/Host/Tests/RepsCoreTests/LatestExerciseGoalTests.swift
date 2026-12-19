@@ -23,7 +23,7 @@ final class LatestExerciseGoalTests: XCTestCase, @unchecked Sendable {
     at start: Int? = nil
   ) async throws -> WorkoutSession {
     let start = start ?? now
-    let w = try await r.startWorkout(scheduleID: schedule, now: start, restart: true)
+    let w = try await r.startWorkout(scheduleID: schedule, now: start)
     let exercise = try XCTUnwrap(w.currentExercise)
     for (index, rep) in reps.enumerated() {
       let time = start + (index + 1) * 200_000

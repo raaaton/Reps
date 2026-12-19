@@ -2,7 +2,7 @@ import Foundation
 
 extension RepsRepository {
   public func startWorkout(
-    scheduleID: String, now: Int, calendar: Calendar = .current, restart: Bool = false,
+    scheduleID: String, now: Int, calendar: Calendar = .current, restartingWorkoutID: String? = nil,
     loadOverrides: [String: AvailableLoad] = [:], includeSupport: Bool = false,
     stretch: StretchMovement? = nil, stretchSeconds: Int = 30, warmUpSets: Int? = nil
   ) throws -> WorkoutSession {
@@ -11,7 +11,12 @@ extension RepsRepository {
       guard try activeSkillPracticeInTransaction() == nil else {
         throw TrainingError.invalid("Resume or finish the active skill practice first.")
       }
-      if let active = try activeWorkoutID() { return try readWorkout(id: active) }
+      if let active = try activeWorkoutID() {
+        guard restartingWorkoutID == nil else {
+          throw TrainingError.invalid("Resume, finish or cancel the active workout first.")
+        }
+        return try readWorkout(id: active)
+      }
       let snapshot = try readSnapshot()
       guard let schedule = snapshot.schedule(on: WorkoutClock.date(now), calendar: calendar),
         schedule.id == scheduleID
@@ -20,10 +25,20 @@ extension RepsRepository {
           "This workout is no longer scheduled for today. Check Workouts.")
       }
       let day = WorkoutClock.dayKey(now, calendar: calendar)
-      if !restart,
-        !(try database.query(
-          "SELECT id FROM workouts WHERE schedule_id=? AND day_key=? AND status='completed'",
-          [.text(scheduleID), .text(day)])).isEmpty
+      if let restartingWorkoutID {
+        guard
+          let source = try database.query(
+            "SELECT ended_at FROM workouts WHERE id=? AND schedule_id=? AND day_key=? AND status='completed'",
+            [.text(restartingWorkoutID), .text(scheduleID), .text(day)]
+          ).first
+        else {
+          throw TrainingError.invalid(
+            "The original workout is no longer available for today. Return to Today and try again.")
+        }
+        guard try source.integer("ended_at") <= now else { throw invalidClock }
+      } else if !(try database.query(
+        "SELECT id FROM workouts WHERE schedule_id=? AND day_key=? AND status='completed'",
+        [.text(scheduleID), .text(day)])).isEmpty
       {
         throw TrainingError.invalid(
           "This workout is already complete. Use Start Again to record a new one.")

@@ -87,8 +87,24 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
         scheduleID: "pull-abs", now: now + 30_000, calendar: calendar)
       XCTFail("Bypassed same-day lock")
     } catch {}
+    for clockAfterRollback in [now + 10_000, now - 7 * 86_400_000] {
+      do {
+        _ = try await repository.startWorkout(
+          scheduleID: "pull-abs", now: clockAfterRollback, calendar: calendar,
+          restartingWorkoutID: complete.id)
+        XCTFail(
+          "Restart opened after the device clock moved back before the original workout ended")
+        return
+      } catch let error as TrainingError {
+        guard case .invalid = error else { throw error }
+      }
+      let unchanged = try await repository.workoutOverview(now: clockAfterRollback)
+      XCTAssertNil(unchanged.active)
+      XCTAssertEqual(unchanged.history.map(\.id), [complete.id])
+    }
     let restarted = try await repository.startWorkout(
-      scheduleID: "pull-abs", now: now + 31_000, calendar: calendar, restart: true)
+      scheduleID: "pull-abs", now: now + 31_000, calendar: calendar,
+      restartingWorkoutID: complete.id)
     XCTAssertNotEqual(restarted.id, session.id)
     let overview = try await repository.workoutOverview(now: now + 32_000)
     XCTAssertEqual(overview.history.map(\.id), [session.id])
@@ -97,6 +113,15 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
       exerciseID: "l-sit", excludingWorkoutID: restarted.id)
     XCTAssertEqual(previous?.sets.first?.durationMS, 9_300)
     XCTAssertEqual(previous?.feelingTenths, 100)
+
+    try await repository.cancelWorkout(id: restarted.id, now: now + 33_000)
+    try await repository.cancelWorkout(id: complete.id, now: now + 34_000)
+    let afterCancel = try await repository.workoutOverview(now: now + 86_400_000)
+    XCTAssertEqual(afterCancel.history.map(\.id), [restarted.id, complete.id])
+    XCTAssertEqual(afterCancel.history.map(\.status), [.cancelled, .completed])
+    XCTAssertEqual(afterCancel.history.map(\.setCount), [0, 2])
+    let original = try await repository.workout(id: complete.id)
+    XCTAssertEqual(original, complete)
   }
 
   func testTimerPauseResumeReopenExpiryAndStaleAction() async throws {

@@ -74,7 +74,7 @@ final class WorkoutRefinementTests: XCTestCase, @unchecked Sendable {
     XCTAssertNil(finished.rest, "No rest after the last exercise")
     let next = try await r.startWorkout(
       scheduleID: "pull-abs", now: now + 20_000,
-      calendar: calendar, restart: true)
+      calendar: calendar, restartingWorkoutID: finished.id)
     XCTAssertEqual(next.currentExercise?.goal?.repetitions, [12])
     XCTAssertEqual(next.currentExercise?.goal?.load.grams, 3900)
   }

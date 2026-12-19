@@ -5,7 +5,7 @@ struct WorkoutRoute: Identifiable {
   let id = UUID()
   let scheduleID: String?
   let workoutID: String?
-  var restart = false
+  var restartingWorkoutID: String? = nil
 }
 
 struct WorkoutFlowView: View {
@@ -25,8 +25,10 @@ struct WorkoutFlowView: View {
           WorkoutSessionView(workoutID: workoutID)
             .transition(.opacity)
         } else if let scheduleID = route.scheduleID {
-          WorkoutPreparationView(scheduleID: scheduleID, restart: route.restart) { workoutID = $0 }
-            .transition(.opacity)
+          WorkoutPreparationView(
+            scheduleID: scheduleID, restartingWorkoutID: route.restartingWorkoutID
+          ) { workoutID = $0 }
+          .transition(.opacity)
         }
       }
       .repsAnimation(value: workoutID)
@@ -43,7 +45,7 @@ struct WorkoutFlowView: View {
 private struct WorkoutPreparationView: View {
   @EnvironmentObject private var store: TrainingStore
   let scheduleID: String
-  let restart: Bool
+  let restartingWorkoutID: String?
   let onStart: (String) -> Void
   @State private var stretch: StretchMovement?
   @State private var warmUpSets: Int?
@@ -120,7 +122,8 @@ private struct WorkoutPreparationView: View {
             start()
           } label: {
             WorkoutActionLabel(
-              title: starting ? "Starting…" : restart ? "Start Again" : "Start Workout",
+              title: starting
+                ? "Starting…" : (restartingWorkoutID != nil ? "Start Again" : "Start Workout"),
               systemImage: "play.fill", isWorking: starting)
           }.repsProminentButton().controlSize(.large).disabled(starting)
             .padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
@@ -150,7 +153,8 @@ private struct WorkoutPreparationView: View {
       do {
         onStart(
           try await store.startWorkout(
-            scheduleID: scheduleID, restart: restart, loadOverrides: overrides, stretch: stretch,
+            scheduleID: scheduleID, restartingWorkoutID: restartingWorkoutID,
+            loadOverrides: overrides, stretch: stretch,
             stretchSeconds: stretchSeconds, warmUpSets: warmUpSets))
       } catch {
         self.error = error.localizedDescription

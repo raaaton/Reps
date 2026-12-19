@@ -64,7 +64,8 @@ final class WorkoutFeedbackTests: XCTestCase, @unchecked Sendable {
       }
     }
     let next = try await repository.startWorkout(
-      scheduleID: "pull-abs", now: helper.now + 90_000, calendar: helper.calendar, restart: true)
+      scheduleID: "pull-abs", now: helper.now + 90_000, calendar: helper.calendar,
+      restartingWorkoutID: session.id)
     let beforeCancel = try await repository.workoutOverview(now: helper.now + 90_000)
     try await repository.cancelWorkout(id: next.id, now: helper.now + 91_000)
     let cancelled = try await repository.workoutOverview(now: helper.now + 91_000)

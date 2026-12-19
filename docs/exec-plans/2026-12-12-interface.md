@@ -90,3 +90,16 @@ du calendrier qui correspondent à une séance terminée.
 Lint Swift, 507 tests hôte réussis et un ignoré, 13 tests de métadonnées,
 compilation iOS et inspection Release réussis. L’IPA unsigned a été copiée
 et relue par USB dans Firefox → Downloads. La build installée reste 139.
+
+## Correctif du 19 décembre — Start Again
+
+Après un recul de l’heure de l’iPhone, le dépôt acceptait un redémarrage
+antérieur à la fin de la séance terminée. L’autorisation était un booléen
+sans lien avec cette séance. L’entrée annulée retrouvée sur l’iPhone avait
+zéro série de travail. La disparition de l’ancienne entrée n’a pas été
+reproduite par le chemin d’annulation.
+
+Le dépôt vérifie l’identifiant, le planning, le jour et l’heure de fin
+de la séance choisie. Le test échoue avant le correctif et passe après.
+Il couvre un recul dans la même journée, un retour à la semaine précédente
+et l’annulation d’une deuxième tentative valide avec la première intacte.

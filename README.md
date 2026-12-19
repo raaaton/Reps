@@ -1,3 +1,9 @@
+## Workout restart after a clock change — 1.5.21 (143)
+
+Start Again checks the original completed workout against the current day and
+time before creating a separate attempt. Canceling that attempt leaves the
+completed workout and its sets in History.
+
 ## Recorded workout details — 1.5.20 (142)
 
 Recorded holds display fractions of a second. Training backups preserve
