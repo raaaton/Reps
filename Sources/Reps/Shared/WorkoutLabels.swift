@@ -76,7 +76,9 @@ enum WorkoutLabels {
   }
 
   static func performance(_ set: WorkoutSet) -> String {
-    let result = set.repetitions.map { "\($0) reps" } ?? "\(time(set.durationMS ?? 0))"
+    let duration = set.durationMS ?? 0
+    let hold = duration % 1000 == 0 ? time(duration) : "\(seconds(duration)) s"
+    let result = set.repetitions.map { "\($0) reps" } ?? hold
     let grams = set.totalWeightGrams ?? set.weightGrams
     let unit = (set.bodyWeightLoadGrams ?? 0) > 0 ? "kg total" : "kg"
     return "\(result) · \(displayedLoad(grams)) \(unit)"

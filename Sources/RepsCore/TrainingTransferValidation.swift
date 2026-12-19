@@ -83,8 +83,7 @@ extension TrainingTransfer {
       for exercise in workout.exercises {
         try definition(exercise.definition)
         guard exercise.definition.isEnabled,
-          exercise.feelingTenths.map({ WorkoutRIR.isValidEffort($0) })
-            ?? (workout.status != .completed),
+          exercise.feelingTenths.map({ WorkoutRIR.isValidEffort($0) }) ?? true,
           workout.status != .completed || !exercise.sets.isEmpty
         else { throw invalid }
         if workout.status == .completed {

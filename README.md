@@ -1,3 +1,8 @@
+## Recorded workout details — 1.5.20 (142)
+
+Recorded holds display fractions of a second. Training backups preserve
+completed workout records when the effort rating is unavailable.
+
 ## Notification permission — 1.5.19 (141)
 
 Reps asks for notification permission on opening if iOS has no decision for

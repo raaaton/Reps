@@ -1,5 +1,20 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 19 December 2026 — Reps 1.5.20 (142)
+
+A private IPA embeds a first-launch repair of one existing workout row.
+The temporary repair and its device-copy test are excluded from the source
+commit. The shared backup validator accepts a missing effort value while
+retaining validation of supplied values and completed sets.
+
+The repair passed against a temporary copy of the device database, including
+a second execution and a comparison of the other workouts. Swift lint, 499
+XCTest cases (one skipped), 10 Swift Testing cases, 13 metadata checks and
+unsigned IPA inspection passed. The private file was copied to Firefox →
+Downloads on the iPhone and verified by reading it back. The installed app
+uses a different signing team from the local xtool certificate. AltStore
+installation and first launch are pending.
+
 ## 18 December 2026 — Reps 1.5.19 (141)
 
 The app and widget use matching version and build numbers. Deliver the unsigned
