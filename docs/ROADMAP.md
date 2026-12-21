@@ -1,5 +1,10 @@
 # Reps — jalons natifs
 
+## 22 December 2026 — visual refresh 1.5.22 (144)
+
+Training, planning, history and progress views restyled. Device review pending.
+[Plan](exec-plans/2026-12-22-training-visuals.md)
+
 ## 18 December 2026 — notification permission 1.5.19 (141)
 
 Reps requests authorization on the first foreground opening if iOS has no

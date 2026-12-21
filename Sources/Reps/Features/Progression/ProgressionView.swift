@@ -57,7 +57,7 @@ struct ProgressionView: View {
               bodyWeightView
             } label: {
               VStack(alignment: .leading, spacing: 4) {
-                Text("Body Weight").foregroundStyle(.primary)
+                Text("Body Weight").font(TrainingStyle.heading)
                 if let latest = store.bodyWeights.last {
                   Text(
                     "\(BodyWeightPresentation.value(latest.grams)) · \(WorkoutLabels.day(latest.dayKey))"
@@ -75,7 +75,7 @@ struct ProgressionView: View {
                 ExerciseProgressView(exercise: exercise)
               } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                  Text(exercise.name).foregroundStyle(.primary)
+                  Text(exercise.name).font(.headline)
                   if snapshot.needsGoalReview(for: exercise, availableLoads: store.availableLoads) {
                     Text("Review needed").font(.subheadline).foregroundStyle(.secondary)
                   } else if let goal = snapshot.primaryGoal(for: exercise) {
@@ -108,7 +108,7 @@ struct ProgressionView: View {
         }
         // Keep the native list out of the invalid deletion batch seen on iPhone.
         // Goal, attendance and timer updates retain identity and scroll position.
-        .listSectionSpacing(.compact)
+        .trainingList()
         .id(snapshot.exercises.map(\.id).sorted())
       }
     }
@@ -129,7 +129,7 @@ struct ProgressionView: View {
       NavigationStack {
         AttendanceDayView(day: day).toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Close", systemImage: "xmark") { selectedDay = nil }.tint(.white)
+            Button("Close", systemImage: "xmark") { selectedDay = nil }.tint(TrainingStyle.mark)
               .labelStyle(.iconOnly)
           }
         }
@@ -217,12 +217,12 @@ private struct WeeklySummary: View {
       } else {
         value("\(days.filter{$0.state == .completed}.count)", "Active days")
       }
-    }.padding(.vertical, 6)
+    }.trainingSpotlight()
   }
   private func value(_ text: String, _ label: String) -> some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(text).font(.title.weight(.semibold)).monospacedDigit()
-      Text(label).font(.subheadline).foregroundStyle(.secondary)
+      TrainingNumber(value: text)
+      Text(label).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
     }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
   }
 }

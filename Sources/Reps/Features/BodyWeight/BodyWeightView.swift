@@ -20,9 +20,8 @@ struct BodyWeightView: View {
         if let last = points.last {
           Section {
             VStack(alignment: .leading, spacing: 6) {
-              Text("Latest Weight").font(.headline)
-              Text(BodyWeightPresentation.value(last.measurement.grams))
-                .font(.largeTitle.weight(.semibold)).monospacedDigit()
+              Text("Latest Weight").trainingHeader()
+              TrainingNumber(value: BodyWeightPresentation.value(last.measurement.grams))
               Text(last.date, format: .dateTime.day().month(.wide).year())
                 .font(.subheadline).foregroundStyle(.secondary)
               if let delta = BodyWeightTrend.deltaGrams(points: points) {
@@ -85,11 +84,12 @@ struct BodyWeightView: View {
         }
       }.disabled(busy)
     }
+    .trainingList()
     .navigationTitle("Body Weight").navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("Add Body Weight", systemImage: "plus") { draft = BodyWeightDraft(measurement: nil) }
-          .tint(.white).disabled(busy)
+          .tint(TrainingStyle.mark).disabled(busy)
       }
     }
     .sheet(item: $draft, onDismiss: dismissEditor) {

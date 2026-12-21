@@ -12,17 +12,31 @@ struct PlanningView: View {
     TrainingContent { snapshot in
       List {
         Section("Weekly Schedule") {
-          ForEach(snapshot.schedules) { schedule in
+          ForEach(Array(snapshot.schedules.enumerated()), id: \.element.id) { index, schedule in
             Button {
               editing = schedule
             } label: {
-              TrainingListRow(
-                title: schedule.name,
-                subtitle: TrainingLabels.weekday(schedule.weekday)
-                  + " · \(snapshot.exercises(for:schedule).count) exercises · \(snapshot.exercises(for:schedule).reduce(0){ $0 + $1.setCount }) sets",
-                status: schedule.isEnabled ? nil : "Disabled")
+              let exercises = snapshot.exercises(for: schedule)
+              HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                  Text(TrainingLabels.weekday(schedule.weekday)).trainingHeader()
+                  Text(schedule.name).font(TrainingStyle.heading)
+                  Text(
+                    "\(exercises.count) exercises · \(exercises.reduce(0){ $0 + $1.setCount }) sets"
+                  )
+                  .font(.subheadline).foregroundStyle(.secondary)
+                  if !schedule.isEnabled {
+                    Text("Disabled").font(.subheadline.weight(.semibold))
+                  }
+                }
+                Spacer(minLength: 0)
+                TrainingNumber(value: String(format: "%02d", index + 1))
+                  .foregroundStyle(.tertiary).accessibilityHidden(true)
+              }
+              .padding(.vertical, 8).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .listRowBackground(TrainingStyle.surface)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
               Button("Delete", systemImage: "trash", role: .destructive) { deleting = schedule }
                 .tint(.red)
@@ -54,6 +68,7 @@ struct PlanningView: View {
           }
         }
       }
+      .trainingList()
       .disabled(busy)
       .sheet(item: $editing) { schedule in
         NavigationStack {
@@ -73,7 +88,7 @@ struct PlanningView: View {
                 isEnabled: snapshot.exercises.contains { $0.isEnabled },
                 reminderMinutes: nil, exerciseIDs: [])
             }
-          }.tint(.white)
+          }.tint(TrainingStyle.mark)
             .disabled(busy || snapshot.schedules.count == 7)
         }
       }

@@ -33,7 +33,7 @@ struct WorkoutTimedSetView: View {
               Text("Timing starts after the countdown.")
                 .font(.subheadline).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .frame(maxWidth: .infinity).trainingSpotlight()
             .onChange(of: remaining, initial: true) { _, new in
               guard scenePhase == .active else { return }
               observedCountdown = true
@@ -56,6 +56,7 @@ struct WorkoutTimedSetView: View {
                   ?? max(0, now - (exercise.setStartedAt ?? now))),
               label: automaticDeadline == nil ? "Set duration" : "Stretch time remaining"
             )
+            .trainingSpotlight()
             .onAppear {
               guard observedCountdown else { return }
               observedCountdown = false
@@ -85,7 +86,7 @@ struct WorkoutTimedSetView: View {
                   title: busy ? "Saving…" : finishTitle,
                   systemImage: "checkmark", isWorking: busy)
               }
-              .repsProminentButton().controlSize(.large)
+              .trainingAction().controlSize(.large)
               .listRowBackground(Color.clear).listRowSeparator(.hidden)
               .disabled(busy)
             } footer: {
@@ -104,7 +105,6 @@ struct WorkoutTimedSetView: View {
 }
 
 struct WorkoutActionLabel: View {
-  @Environment(\.repsAccent) private var accentChoice
   let title: String
   let systemImage: String
   var isWorking = false
@@ -112,18 +112,18 @@ struct WorkoutActionLabel: View {
   var body: some View {
     HStack {
       if isWorking {
-        ProgressView().tint(RepsAccentColors(accentChoice).ink).accessibilityHidden(true)
+        ProgressView().tint(TrainingStyle.paper).accessibilityHidden(true)
         Text(title)
       } else {
         Label {
           Text(title)
         } icon: {
-          Image(systemName: systemImage).foregroundStyle(RepsAccentColors(accentChoice).ink)
+          Image(systemName: systemImage).foregroundStyle(TrainingStyle.paper)
         }
       }
     }
     .frame(maxWidth: .infinity)
-    .foregroundStyle(RepsAccentColors(accentChoice).ink)
-    .tint(RepsAccentColors(accentChoice).ink)
+    .foregroundStyle(TrainingStyle.paper)
+    .tint(TrainingStyle.paper)
   }
 }

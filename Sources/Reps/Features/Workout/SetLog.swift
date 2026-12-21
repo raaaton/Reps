@@ -5,7 +5,6 @@ import SwiftUI
 struct SetLog: View {
   @EnvironmentObject private var store: TrainingStore
   @Environment(\.dynamicTypeSize) private var size
-  @Environment(\.repsAccent) private var accent
   let workout: WorkoutSession
   let exercise: WorkoutExercise
   @FocusState.Binding var focused: WorkoutInputField?
@@ -75,17 +74,19 @@ struct SetLog: View {
                 reference(last)
                 Text(weight(done))
                 Text(done.repetitions.map(String.init) ?? "–")
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                Image(systemName: "checkmark.square.fill").font(.title3).foregroundStyle(.primary)
               }.foregroundStyle(.primary).frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain)
               .accessibilityLabel("Edit set \(number), \(WorkoutLabels.performance(done))")
               .accessibilityValue(last.map { "Previous, \(WorkoutLabels.performance($0))" } ?? "")
           } else if number == current && ready {
             columns {
-              Text("\(number)").foregroundStyle(.tint).bold()
+              Text("\(number)").font(.subheadline.bold()).foregroundStyle(TrainingStyle.paper)
+                .frame(width: 26, height: 26).background(TrainingStyle.mark, in: .circle)
               reference(last)
               Button(action: openLoadPicker) {
-                Text(WorkoutLabels.weight(load.grams)).frame(maxWidth: .infinity, minHeight: 44)
+                Text(WorkoutLabels.weight(load.grams)).fontWeight(.bold).foregroundStyle(.primary)
+                  .frame(maxWidth: .infinity, minHeight: 44)
                   .background(.quaternary, in: .rect(cornerRadius: 10))
               }.buttonStyle(.borderless)
                 .accessibilityLabel("Added weight").accessibilityValue(
@@ -99,11 +100,11 @@ struct SetLog: View {
               reference(last)
               Text(WorkoutLabels.weight(load.grams))
               Text(target(number))
-              Image(systemName: "circle").accessibilityHidden(true)
+              Image(systemName: "square").font(.title3).accessibilityHidden(true)
             }.foregroundStyle(.secondary).frame(minHeight: 36)
               .accessibilityElement(children: .combine).accessibilityHint("Planned set")
           }
-        }.monospacedDigit()
+        }.monospacedDigit().listRowSeparator(.hidden)
       }
     } footer: {
       if ready && (reps ?? 0) < 1 {
@@ -176,7 +177,7 @@ struct SetLog: View {
   }
   private var field: some View {
     TextField(target(current), text: $input).multilineTextAlignment(.center)
-      .keyboardType(.numberPad).focused($focused, equals: .repetitions)
+      .font(.headline).keyboardType(.numberPad).focused($focused, equals: .repetitions)
       .frame(minHeight: 44).background(.quaternary, in: .rect(cornerRadius: 10))
       .accessibilityLabel("Set \(current) repetitions").accessibilityHint(
         "Target \(target(current))")
@@ -203,8 +204,8 @@ struct SetLog: View {
           ProgressView()
         } else {
           Image(systemName: "checkmark").font(.headline.bold()).frame(width: 36, height: 36)
-            .foregroundStyle(RepsAccentColors(accent).ink).background(
-              RepsAccentColors(accent).fill, in: .circle)
+            .foregroundStyle(TrainingStyle.paper).background(
+              TrainingStyle.mark, in: .rect(cornerRadius: 12))
         }
       }.frame(width: 44, height: 44).contentShape(Rectangle())
     }.buttonStyle(.plain).disabled(!available || (reps ?? 0) < 1 || saving)

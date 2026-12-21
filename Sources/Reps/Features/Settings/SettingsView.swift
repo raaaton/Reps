@@ -64,6 +64,8 @@ struct SettingsView: View {
         }
       }
     }
+    .trainingList()
+    .environment(\.defaultMinListRowHeight, 58)
     .navigationTitle("Settings")
     .scrollBounceBehavior(.basedOnSize)
     .navigationDestination(for: SettingsDestination.self) { destination in

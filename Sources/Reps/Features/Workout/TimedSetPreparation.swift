@@ -56,7 +56,7 @@ struct TimedSetPreparation: View {
             title: starting ? "Starting…" : "Start Set", systemImage: "play.fill",
             isWorking: starting)
         }
-        .repsProminentButton().controlSize(.large)
+        .trainingAction().controlSize(.large)
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
         .disabled(!store.isLoadAvailable(load, for: exercise.definition))
       } footer: {

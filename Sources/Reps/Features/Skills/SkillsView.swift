@@ -67,6 +67,7 @@ struct SkillsView: View {
       }
     }
     .sheet(isPresented: $manual) { NavigationStack { SkillEditor(original: nil) } }
+    .trainingList()
     .navigationTitle("Skills").navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
@@ -88,7 +89,8 @@ struct SkillsView: View {
         SkillDetailView(skillID: skill.id)
       } label: {
         VStack(alignment: .leading, spacing: 4) {
-          Text(skill.name).foregroundStyle(completed ? Color.secondary : Color.primary)
+          Text(skill.name).font(TrainingStyle.heading).foregroundStyle(
+            completed ? Color.secondary : Color.primary)
           if let progress = snapshot.skillProgress.first(where: { $0.skillID == skill.id }),
             let step = skill.steps.first(where: { $0.id == progress.currentStepID })
           {

@@ -40,14 +40,15 @@ struct ExerciseGoalRow: View {
           HStack {
             VStack(alignment: .leading, spacing: 4) {
               if showsName {
-                Text(exercise.name).font(.headline).foregroundStyle(.primary)
+                Text(exercise.name).font(.title3.bold()).foregroundStyle(.primary)
                 if let variant = exercise.variant, variant.displayName != exercise.name {
                   Text(variant.displayName).font(.subheadline).foregroundStyle(.secondary)
                 }
               }
               if let goal = context.adopted {
                 if !showsName { Text("Goal").font(.caption).foregroundStyle(.secondary) }
-                GoalDescription(goal: goal).font(.subheadline).foregroundStyle(.primary)
+                GoalDescription(goal: goal).font(.subheadline).monospacedDigit().foregroundStyle(
+                  .primary)
                 if !context.isAvailable {
                   Text("Review needed: load unavailable.").font(.caption).foregroundStyle(
                     .secondary)

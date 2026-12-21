@@ -95,17 +95,19 @@ struct WorkoutSupportFlowView: View {
 
       } else if let step = workout.currentSupport {
         Section {
-          Text(
-            step.kind == .warmUp
-              ? "Warm-up · \(step.number) of \(step.count)"
-              : "Stretch\(step.count == 2 ? " · Side \(step.number) of 2" : "")"
-          )
-          .font(.subheadline).foregroundStyle(.secondary)
-          Text(step.name).font(.title2).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
-          Text(supportTarget(step)).font(.headline)
-          if step.kind == .warmUp { Text("Bodyweight only").foregroundStyle(.secondary) }
-          Text(step.instructions).font(.subheadline).foregroundStyle(.secondary)
-        }.listRowBackground(Color.clear)
+          VStack(alignment: .leading, spacing: 8) {
+            Text(
+              step.kind == .warmUp
+                ? "Warm-up · \(step.number) of \(step.count)"
+                : "Stretch\(step.count == 2 ? " · Side \(step.number) of 2" : "")"
+            )
+            .trainingHeader()
+            Text(step.name).font(TrainingStyle.title).accessibilityAddTraits(.isHeader)
+            Text(supportTarget(step)).font(.headline)
+            if step.kind == .warmUp { Text("Bodyweight only").foregroundStyle(.secondary) }
+            Text(step.instructions).font(.subheadline).foregroundStyle(.secondary)
+          }.trainingSpotlight()
+        }
         if step.startedAt == nil {
           Section {
             Button {
@@ -114,7 +116,7 @@ struct WorkoutSupportFlowView: View {
               WorkoutActionLabel(
                 title: step.kind == .warmUp ? "Start Warm-up Set" : "Start Stretch",
                 systemImage: "play.fill", isWorking: busy)
-            }.repsProminentButton().controlSize(.large).disabled(busy)
+            }.trainingAction().controlSize(.large).disabled(busy)
           }.listRowBackground(Color.clear)
         } else if step.tracking == .duration {
           WorkoutTimedSetView(
@@ -151,7 +153,7 @@ struct WorkoutSupportFlowView: View {
               WorkoutActionLabel(
                 title: "Finish Warm-up Set", systemImage: "checkmark", isWorking: busy)
             }
-            .repsProminentButton().controlSize(.large).disabled(
+            .trainingAction().controlSize(.large).disabled(
               busy || (Int(repetitions) ?? 0) <= 0)
           }.listRowBackground(Color.clear)
         }
@@ -183,7 +185,7 @@ struct WorkoutSupportFlowView: View {
         }.disabled(busy)
       }
     }
-    .listSectionSpacing(.compact)
+    .trainingList()
     .scrollDismissesKeyboard(.interactively)
     .onAppear { repetitions = workout.currentSupport?.targetRepetitions.map(String.init) ?? "" }
     .toolbar {

@@ -35,7 +35,7 @@ struct WorkoutFlowView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button("Close", systemImage: "xmark") { dismiss() }.tint(.white)
+          Button("Close", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark)
         }
       }
     }
@@ -125,10 +125,10 @@ private struct WorkoutPreparationView: View {
               title: starting
                 ? "Starting…" : (restartingWorkoutID != nil ? "Start Again" : "Start Workout"),
               systemImage: "play.fill", isWorking: starting)
-          }.repsProminentButton().controlSize(.large).disabled(starting)
+          }.trainingAction().controlSize(.large).disabled(starting)
             .padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
         }
-        .listSectionSpacing(.compact)
+        .trainingList()
         .navigationTitle(schedule.name)
       } else {
         ContentUnavailableView(
@@ -205,7 +205,7 @@ struct WorkoutSessionView: View {
           Spacer()
           Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
             focused = nil
-          }.tint(.white)
+          }.tint(TrainingStyle.mark)
             .labelStyle(.iconOnly)
         }
         if session?.status == .active {
@@ -216,7 +216,7 @@ struct WorkoutSessionView: View {
               }
             } label: {
               Label("Options", systemImage: "ellipsis")
-            }.tint(.white)
+            }.tint(TrainingStyle.mark)
               .disabled(busy)
           }
         }
@@ -280,14 +280,14 @@ struct WorkoutSessionView: View {
                 VStack(alignment: .leading, spacing: 8) {
                   let index = session.exercises.firstIndex(where: { $0.id == exercise.id }) ?? 0
                   Text("Exercise \(index + 1) of \(session.exercises.count)")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                  Text(exercise.definition.displayName).font(.title2).fontWeight(.semibold)
+                    .trainingHeader()
+                  Text(exercise.definition.displayName).font(TrainingStyle.title)
                     .contentTransition(.opacity)
                     .accessibilityAddTraits(.isHeader)
                   ProgressView(
                     value: Double(session.exercises.reduce(0) { $0 + $1.sets.count }),
                     total: Double(session.exercises.reduce(0) { $0 + $1.definition.setCount })
-                  ).accessibilityLabel("Workout sets completed")
+                  ).tint(.white).padding(.vertical, 4).accessibilityLabel("Workout sets completed")
                   Text(TrainingLabels.target(exercise.definition))
                     .font(.subheadline).foregroundStyle(.secondary)
                   if exercise.definition.tracking == .duration {
@@ -295,9 +295,9 @@ struct WorkoutSessionView: View {
                   }
                   WorkoutGoalLabel(exercise: exercise)
                 }
-                .padding(.vertical, 4)
+                .environment(\.colorScheme, .dark)
+                .trainingSpotlight()
               }
-              .listRowBackground(Color.clear)
               if exercise.definition.tracking == .repetitions {
                 setLog(for: session, exercise: exercise)
               }
@@ -385,7 +385,7 @@ struct WorkoutSessionView: View {
             }
             .repsAnimation(value: session.phase)
             .repsAnimation(value: exercise.id)
-            .listSectionSpacing(.compact)
+            .trainingList()
             .contentMargins(.top, 8, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
           }

@@ -106,9 +106,8 @@ struct ExerciseProgressView: View {
         if let last = points.last, let summaryTotal {
           Section {
             VStack(alignment: .leading, spacing: 6) {
-              Text(TrendPresentation.summaryTitle(displayedMetric)).font(.headline)
-              Text(TrendPresentation.value(summaryTotal, metric: displayedMetric)).font(.largeTitle)
-                .fontWeight(.semibold)
+              Text(TrendPresentation.summaryTitle(displayedMetric)).trainingHeader()
+              TrainingNumber(value: TrendPresentation.value(summaryTotal, metric: displayedMetric))
               Text(
                 displayedMetric != .load
                   ? displayedPeriod.caption
@@ -201,7 +200,7 @@ struct ExerciseProgressView: View {
         }
       }
     }
-    .listSectionSpacing(.compact)
+    .trainingList()
     .contentMargins(.top, 8, for: .scrollContent)
     .navigationTitle(exercise.name).navigationBarTitleDisplayMode(.inline)
     .onChange(of: selectedVariantID) { _, _ in

@@ -4,7 +4,6 @@ import SportLiveSupport
 import SwiftUI
 
 struct ExerciseTrendChart: View {
-  @Environment(\.repsAccent) private var accentChoice
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @Environment(\.scenePhase) private var scenePhase
@@ -30,14 +29,16 @@ struct ExerciseTrendChart: View {
           x: .value("Workout", index),
           y: .value(TrendPresentation.title(metric), point.value(for: metric))
         )
-        .interpolationMethod(.linear).lineStyle(StrokeStyle(lineWidth: 2.5))
-        .foregroundStyle(RepsAccentColors(accentChoice).tint).accessibilityHidden(true)
+        .interpolationMethod(.linear).lineStyle(
+          StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+        )
+        .foregroundStyle(TrainingStyle.mark).accessibilityHidden(true)
         PointMark(
           x: .value("Workout", index),
           y: .value(TrendPresentation.title(metric), point.value(for: metric))
         )
-        .symbolSize(selectedIndex == index ? 55 : 20).foregroundStyle(
-          RepsAccentColors(accentChoice).tint
+        .symbolSize(selectedIndex == index ? 65 : 12).foregroundStyle(
+          TrainingStyle.mark
         )
         .zIndex(selectedIndex == index ? 2 : 1)
         .accessibilityLabel("Entry \(index + 1), \(WorkoutLabels.day(point.performance.dayKey))")
@@ -97,7 +98,7 @@ struct ExerciseTrendChart: View {
     }
     .chartYAxis {
       AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { axis in
-        AxisGridLine().foregroundStyle(Color.secondary.opacity(0.2))
+        AxisGridLine().foregroundStyle(Color.secondary.opacity(0.13))
         AxisValueLabel {
           if let value = axis.as(Double.self) {
             Text(value, format: .number.precision(.fractionLength(0...1))).accessibilityHidden(true)

@@ -4,7 +4,6 @@ import SportLiveSupport
 import SwiftUI
 
 struct BodyWeightChart: View {
-  @Environment(\.repsAccent) private var accentChoice
   let points: [BodyWeightPoint]
   let period: ChartPeriod
   let ending: Date
@@ -27,12 +26,14 @@ struct BodyWeightChart: View {
       ForEach(points) { point in
         if points.count > 1 {
           LineMark(x: .value("Date", point.date), y: .value("Weight in kilograms", point.kilograms))
-            .interpolationMethod(.linear).lineStyle(StrokeStyle(lineWidth: 2.5))
-            .foregroundStyle(RepsAccentColors(accentChoice).tint).accessibilityHidden(true)
+            .interpolationMethod(.linear).lineStyle(
+              StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+            )
+            .foregroundStyle(TrainingStyle.mark).accessibilityHidden(true)
         }
         PointMark(x: .value("Date", point.date), y: .value("Weight in kilograms", point.kilograms))
-          .symbolSize(selectedID == point.id ? 55 : 25)
-          .foregroundStyle(RepsAccentColors(accentChoice).tint)
+          .symbolSize(selectedID == point.id ? 65 : 12)
+          .foregroundStyle(TrainingStyle.mark)
           .accessibilityLabel(point.date.formatted(.dateTime.day().month(.wide).year()))
           .accessibilityValue(BodyWeightPresentation.value(point.measurement.grams))
       }
@@ -62,7 +63,7 @@ struct BodyWeightChart: View {
     }
     .chartYAxis {
       AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { axis in
-        AxisGridLine().foregroundStyle(Color.secondary.opacity(0.2))
+        AxisGridLine().foregroundStyle(Color.secondary.opacity(0.13))
         AxisValueLabel {
           if let value = axis.as(Double.self) {
             Text(value, format: .number.precision(.fractionLength(0...2))).accessibilityHidden(true)

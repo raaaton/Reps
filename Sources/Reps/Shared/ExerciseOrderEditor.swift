@@ -49,7 +49,7 @@ struct ExerciseOrderControls: ViewModifier {
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           if canReorder || editMode.isEditing {
-            EditButton().disabled(editor.saving).tint(.white)
+            EditButton().disabled(editor.saving).tint(TrainingStyle.mark)
           }
         }
       }

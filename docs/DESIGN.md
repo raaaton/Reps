@@ -1,5 +1,20 @@
 # Reps — design et interactions
 
+## 22 December 2026 — training hierarchy
+
+Reps uses an ink surface for the current workout, rest clock, weekly totals
+and session summary. Program uses a decorative ordinal hidden from VoiceOver.
+Charts retain selection and callouts. Rest remains pinned below the dimmed
+session with the same controls. The compact height layout places the controls
+beside the timer. The four system tabs, accent label symbols and destructive
+actions keep their roles.
+
+The color palette and type choices are specific to Reps. Follow Apple's
+[typography](https://developer.apple.com/design/human-interface-guidelines/typography),
+[layout](https://developer.apple.com/design/human-interface-guidelines/layout)
+and [chart](https://developer.apple.com/design/human-interface-guidelines/charts)
+guidance for scaling, hierarchy and legibility. Check both appearances on device.
+
 ## 18 December 2026 — notification permission
 
 Show the native iOS authorization prompt on first opening when authorization is

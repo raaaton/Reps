@@ -46,7 +46,7 @@ struct StoppedTimedSetForm: View {
       } label: {
         WorkoutActionLabel(title: "Save Set", systemImage: "checkmark", isWorking: saving)
       }
-      .repsProminentButton().controlSize(.large)
+      .trainingAction().controlSize(.large)
       .disabled(frozen == nil && !store.isLoadAvailable(load, for: exercise.definition))
       if let error { Text(error) }
     }.disabled(saving)
@@ -108,7 +108,7 @@ struct WorkoutEffortForm: View {
             systemImage: "checkmark", isWorking: saving
           )
         }
-        .repsProminentButton().controlSize(.large)
+        .trainingAction().controlSize(.large)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
       }
@@ -196,13 +196,15 @@ struct PreviousPerformanceRow: View {
 struct WorkoutTimerDisplay: View {
   let value: String
   let label: String
-  @ScaledMetric(relativeTo: .largeTitle) private var size = 56
+  @ScaledMetric(relativeTo: .largeTitle) private var size = 82.0
+  @Environment(\.verticalSizeClass) private var height
 
   var body: some View {
     Text(value)
-      .font(.system(size: size, weight: .semibold, design: .rounded))
-      .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-      .frame(maxWidth: .infinity).padding(.vertical, 16)
+      .font(.system(size: min(size, height == .compact ? 54 : 118), weight: .bold))
+      .tracking(-2)
+      .monospacedDigit().minimumScaleFactor(0.32).lineLimit(1)
+      .frame(maxWidth: .infinity).padding(.vertical, 4)
       .accessibilityLabel(label).accessibilityValue(value)
   }
 }

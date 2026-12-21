@@ -3,7 +3,6 @@ import SportLiveSupport
 import SwiftUI
 
 struct AttendanceGrid: View {
-  @Environment(\.repsAccent) private var accentChoice
   let days: [AttendanceDay]
   let select: (AttendanceDay) -> Void
   @ScaledMetric(relativeTo: .caption) private var cell = 18.0
@@ -46,18 +45,20 @@ struct AttendanceGrid: View {
                       ZStack {
                         RoundedRectangle(cornerRadius: 3).fill(
                           day.state == .completed
-                            ? RepsAccentColors(accentChoice).fill : Color.secondary.opacity(0.15))
+                            ? TrainingStyle.mark : Color.secondary.opacity(0.15))
                         if day.photoCount > 0 {
                           Image(systemName: "camera.fill")
                             .font(.system(size: cell * 0.55, weight: .semibold))
-                            .foregroundStyle(day.state == .completed ? Color.black : Color.white)
+                            .foregroundStyle(
+                              day.state == .completed ? TrainingStyle.paper : TrainingStyle.mark
+                            )
                             .accessibilityHidden(true)
                         } else if day.state == .missed || day.state == .completed {
                           Image(systemName: day.state == .completed ? "checkmark" : "xmark")
                             .font(.system(size: cell * 0.5, weight: .bold))
                             .foregroundStyle(
                               day.state == .completed
-                                ? RepsAccentColors(accentChoice).ink : Color.primary
+                                ? TrainingStyle.paper : Color.primary
                             )
                             .accessibilityHidden(true)
                         }

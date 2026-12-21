@@ -1,5 +1,14 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 22 December 2026 — Reps 1.5.22 (144)
+
+Strict lint, 498 XCTest cases (one skipped), 10 Swift Testing cases and
+13 metadata checks passed. Debug and Release xtool builds and unsigned IPA
+inspection passed. The iPhone still had 1.5.21 with a different installed
+bundle ID. Delivered the unsigned IPA via Firefox Downloads and compared
+all bytes over USB. Installation with the existing signer and physical
+visual review remain pending.
+
 ## 19 December 2026 — Reps 1.5.21 (143)
 
 Start Again carries the original workout ID from Today through preparation.

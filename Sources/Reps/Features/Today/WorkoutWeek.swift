@@ -6,7 +6,6 @@ struct WorkoutWeek: View {
   let snapshot: TrainingSnapshot
   let today: Date
   let history: [WorkoutSummary]
-  @Environment(\.repsAccent) private var accent
   @State private var selection: Date?
   private var week: [Date] {
     let day = TrainingSnapshot.isoWeekday(on: today)
@@ -18,7 +17,7 @@ struct WorkoutWeek: View {
       ViewThatFits(in: .horizontal) {
         strip(selected).fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity)
         ScrollView(.horizontal) { strip(selected) }
-      }.listRowInsets(EdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4))
+      }.listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
       let entries = completed(selected)
       if !entries.isEmpty {
         ForEach(entries) { item in
@@ -53,16 +52,16 @@ struct WorkoutWeek: View {
         Button {
           selection = date
         } label: {
-          VStack(spacing: 5) {
+          VStack(spacing: 7) {
             Text(date, format: .dateTime.weekday(.narrow)).font(.caption.weight(.medium))
               .foregroundStyle(.secondary)
-            Text(date, format: .dateTime.day()).font(.body.weight(.semibold))
-              .foregroundStyle(active ? RepsAccentColors(accent).ink : Color.primary)
+            Text(date, format: .dateTime.day()).font(.headline.bold()).monospacedDigit()
+              .foregroundStyle(active ? TrainingStyle.paper : Color.primary)
               .padding(5).frame(minWidth: 32, minHeight: 32)
-              .background(active ? RepsAccentColors(accent).fill : .clear, in: .circle)
+              .background(active ? TrainingStyle.mark : .clear, in: .circle)
             Image(systemName: done ? "checkmark" : "circle.fill")
               .font(.system(size: done ? 11 : 5, weight: .bold)).frame(height: 12)
-              .foregroundStyle(.tint).opacity(done || planned ? 1 : 0)
+              .foregroundStyle(.primary).opacity(done || planned ? 1 : 0)
           }.frame(minWidth: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
           .accessibilityLabel(Text(date, format: .dateTime.weekday().month().day()))

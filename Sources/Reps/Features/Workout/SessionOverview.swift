@@ -43,35 +43,41 @@ struct SessionOverview: View {
 }
 
 struct RestBar: View {
-  @Environment(\.dynamicTypeSize) private var size
+  @Environment(\.verticalSizeClass) private var height
   let rest: WorkoutRest
   let nextSet: Int
   let action: (RestAction) -> Void
   private var paused: Bool { rest.status == .paused }
   var body: some View {
     let layout =
-      size.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(spacing: 12))
+      height == .compact
+      ? AnyLayout(HStackLayout(spacing: 16))
+      : AnyLayout(VStackLayout(spacing: 12))
     layout {
-      VStack(alignment: .leading, spacing: 0) {
+      VStack(spacing: 4) {
         Text(paused ? "Paused · Set \(nextSet) next" : "Rest · Set \(nextSet) next")
-          .font(.subheadline).foregroundStyle(.secondary)
+          .trainingHeader()
         TimelineView(.periodic(from: .now, by: 1)) { context in
           let ms = rest.remaining(at: Int(context.date.timeIntervalSince1970 * 1000))
           let seconds = ms / 1000 + (ms % 1000 == 0 ? 0 : 1)
-          Text(WorkoutLabels.time(seconds * 1000)).monospacedDigit().font(.title.bold())
-            .accessibilityLabel("Rest remaining").accessibilityValue("\(seconds) seconds")
+          WorkoutTimerDisplay(value: WorkoutLabels.time(seconds * 1000), label: "Rest remaining")
+            .accessibilityValue("\(seconds) seconds")
         }
-      }.frame(maxWidth: .infinity, alignment: .leading)
+      }.frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         Button(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") {
           action(paused ? .resume : .pause)
         }.labelStyle(.iconOnly).buttonBorderShape(.circle).buttonStyle(.bordered)
         Button("Skip", systemImage: "forward.end.fill") { action(.skip) }
           .buttonStyle(.bordered).accessibilityLabel("Skip rest")
-      }.controlSize(.large)
-    }.padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
+      }.controlSize(.large).tint(.white).labelStyle(.titleAndIcon)
+    }
+    .padding(.horizontal, 20).padding(.vertical, height == .compact ? 8 : 22)
+    .foregroundStyle(.white, Color(white: 0.78))
+    .background {
+      UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30)
+        .fill(TrainingStyle.ink).ignoresSafeArea(edges: .bottom)
+    }
   }
 }
 

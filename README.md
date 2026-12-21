@@ -1,3 +1,10 @@
+## Training screen refresh — 1.5.22 (144)
+
+Today highlights the scheduled workout. Program numbers the weekly sessions.
+Larger timers, a high-contrast active set and monochrome charts make training
+values easier to find. The same workout actions and progression rules apply.
+[Scope and verification](docs/exec-plans/2026-12-22-training-visuals.md)
+
 ## Workout restart after a clock change — 1.5.21 (143)
 
 Start Again checks the original completed workout against the current day and

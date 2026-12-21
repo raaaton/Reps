@@ -35,7 +35,7 @@ struct TodayView: View {
           if let active = store.workouts.active {
             Section("Workout in Progress") {
               VStack(alignment: .leading, spacing: 4) {
-                Text(active.name).font(.headline)
+                Text(active.name).font(TrainingStyle.title)
                 if let practice = active.currentSkill {
                   Text("Skills · " + (practice.step?.name ?? practice.definition.name))
                     .foregroundStyle(.secondary)
@@ -58,7 +58,7 @@ struct TodayView: View {
                 Label("Resume Workout", systemImage: "play.fill")
                   .frame(maxWidth: .infinity)
               }
-              .repsProminentButton().controlSize(.large)
+              .trainingAction().controlSize(.large)
               .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
           }
@@ -72,7 +72,7 @@ struct TodayView: View {
                   } label: {
                     Label {
                       VStack(alignment: .leading, spacing: 4) {
-                        Text(completed.name).font(.title2.bold())
+                        Text(completed.name).font(TrainingStyle.title)
                         Text("Workout complete · \(completed.setCount) sets").font(.subheadline)
                           .foregroundStyle(.secondary)
                       }
@@ -86,8 +86,10 @@ struct TodayView: View {
                 }
               } else {
                 Section {
-                  VStack(alignment: .leading, spacing: 6) {
-                    Text(schedule.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                  VStack(alignment: .leading, spacing: 10) {
+                    Text(context.date, format: .dateTime.weekday(.wide).day().month(.abbreviated))
+                      .trainingHeader()
+                    Text(schedule.name).font(TrainingStyle.title).accessibilityAddTraits(.isHeader)
                     Text(
                       "\(assignments.count) exercises · \(assignments.reduce(0){$0 + $1.exercise.setCount}) sets · \(TrainingLabels.rest(snapshot.restSeconds)) rest"
                     )
@@ -99,7 +101,7 @@ struct TodayView: View {
                         WorkoutActionLabel(
                           title: starting ? "Starting…" : "Start Workout", systemImage: "play.fill",
                           isWorking: starting)
-                      }.repsProminentButton().controlSize(.large)
+                      }.trainingAction().controlSize(.large)
                       Button("Prepare Workout", systemImage: "slider.horizontal.3") {
                         route = WorkoutRoute(scheduleID: schedule.id, workoutID: nil)
                       }.labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
@@ -107,8 +109,9 @@ struct TodayView: View {
                         .accessibilityHint("Adjust weights and stretching or review warm-up")
                     }.padding(.top, 10).disabled(starting)
                   }
-                }.listRowBackground(Color.clear).listRowInsets(
-                  EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                  .environment(\.colorScheme, .dark)
+                  .trainingSpotlight()
+                }
                 Section("Exercises") {
                   ForEach(assignments) { assignment in
                     ExerciseGoalRow(
@@ -125,7 +128,7 @@ struct TodayView: View {
             } else {
               Section {
                 VStack(alignment: .leading, spacing: 6) {
-                  Text("Rest Day").font(.largeTitle.bold())
+                  Text("Rest Day").font(TrainingStyle.title)
                   if let next = (1...7).compactMap({
                     Calendar.current.date(byAdding: .day, value: $0, to: context.date)
                   }).compactMap({ snapshot.schedule(on: $0) }).first {
@@ -135,16 +138,17 @@ struct TodayView: View {
                     Text("Plan a workout in Program.").foregroundStyle(.secondary)
                   }
                 }
-              }.listRowBackground(Color.clear)
+                .trainingSpotlight()
+              }
             }
           }
           WorkoutWeek(snapshot: snapshot, today: context.date, history: store.workouts.history)
         }
-        .listSectionSpacing(.compact)
+        .trainingList()
       }
     }
     .navigationTitle("Today")
-    .navigationBarTitleDisplayMode(.inline)
+    .navigationBarTitleDisplayMode(.large)
     .alert(
       "Workout Not Started",
       isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })

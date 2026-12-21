@@ -50,14 +50,15 @@ struct HistoryView: View {
                     if let date = TrainingAnalytics.date(for: workout.dayKey) {
                       VStack(spacing: 1) {
                         Text(date, format: .dateTime.weekday(.abbreviated)).font(
-                          .caption.weight(.medium)
+                          .caption.weight(.bold)
                         ).foregroundStyle(.secondary)
-                        Text(date, format: .dateTime.day()).font(.title3.weight(.semibold))
+                        Text(date, format: .dateTime.day()).font(.title.bold())
                           .monospacedDigit()
-                      }.frame(minWidth: 40)
+                      }.frame(minWidth: 46).padding(6).background(
+                        TrainingStyle.surface, in: .rect(cornerRadius: 16))
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                      Text(workout.name).font(.headline)
+                      Text(workout.name).font(.title3.bold())
                       Text(
                         "\(workout.setCount) sets"
                           + (workout.status == .cancelled ? " · Canceled" : "")
@@ -83,7 +84,7 @@ struct HistoryView: View {
           }
         }
       }
-      .listSectionSpacing(.compact)
+      .trainingList()
       .disabled(busy)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
@@ -94,7 +95,7 @@ struct HistoryView: View {
           }
         }
         ToolbarItem(placement: .primaryAction) {
-          Button("Add Workout", systemImage: "plus") { adding = true }.tint(.white)
+          Button("Add Workout", systemImage: "plus") { adding = true }.tint(TrainingStyle.mark)
             .disabled(busy)
         }
       }
@@ -171,7 +172,7 @@ struct WorkoutHistoryDetail: View {
     .toolbar {
       if exists, workout != nil {
         ToolbarItem(placement: .primaryAction) {
-          Button("Edit", systemImage: "pencil") { editing = true }.tint(.white)
+          Button("Edit", systemImage: "pencil") { editing = true }.tint(TrainingStyle.mark)
             .labelStyle(.iconOnly)
         }
       }
@@ -202,14 +203,18 @@ struct WorkoutSummaryList: View {
   var body: some View {
     List {
       Section {
-        LabeledContent("Date", value: WorkoutLabels.day(workout.dayKey))
-        if let elapsed = workout.totalElapsedMS {
-          LabeledContent("Total Time", value: WorkoutLabels.elapsed(elapsed))
-        }
-        LabeledContent(
-          "Status",
-          value: workout.status == .completed
-            ? "Completed" : workout.status == .cancelled ? "Canceled" : "In Progress")
+        VStack(alignment: .leading, spacing: 8) {
+          Text(WorkoutLabels.day(workout.dayKey)).trainingHeader()
+            .accessibilityLabel("Date, \(WorkoutLabels.day(workout.dayKey))")
+          let status =
+            workout.status == .completed
+            ? "Completed" : workout.status == .cancelled ? "Canceled" : "In Progress"
+          Text(status).font(TrainingStyle.title).accessibilityLabel("Status, \(status)")
+          if let elapsed = workout.totalElapsedMS {
+            Text("Total Time").trainingHeader().padding(.top, 8)
+            Text(WorkoutLabels.elapsed(elapsed)).font(.title.bold()).monospacedDigit()
+          }
+        }.trainingSpotlight()
       }
       if let support = workout.support {
         ForEach([SupportKind.warmUp, .stretch], id: \.self) { kind in
@@ -276,6 +281,7 @@ struct WorkoutSummaryList: View {
       }
       if let reportError { Section { Text(reportError).foregroundStyle(.secondary) } }
     }
+    .trainingList()
     .task(id: store.historyRevision) {
       guard showsProgression, workout.status == .completed else { return }
       do {

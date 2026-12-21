@@ -62,7 +62,7 @@ struct ExercisesView: View {
             editing = TrainingExercise(
               id: UUID().uuidString, name: "", tracking: .repetitions,
               setCount: 4, minimumReps: 8, maximumReps: 12, durationSeconds: nil, isEnabled: true)
-          }.tint(.white)
+          }.tint(TrainingStyle.mark)
             .disabled(busy)
         }
       }
@@ -88,6 +88,7 @@ struct ExercisesView: View {
         Text(error ?? "")
       }
     }
+    .trainingList()
     .navigationTitle("Exercises")
     .modifier(ExerciseOrderControls(editor: exerciseOrder))
   }
@@ -228,7 +229,7 @@ struct ExerciseEditor: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
+        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).labelStyle(
           .iconOnly
         ).disabled(saving)
       }

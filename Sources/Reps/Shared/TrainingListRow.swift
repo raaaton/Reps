@@ -8,7 +8,7 @@ struct TrainingListRow: View {
   var body: some View {
     HStack {
       VStack(alignment: .leading, spacing: 4) {
-        Text(title).foregroundStyle(.primary)
+        Text(title).font(.headline).foregroundStyle(.primary)
         Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
       }
       Spacer()
@@ -16,6 +16,6 @@ struct TrainingListRow: View {
       Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
         .foregroundStyle(.tertiary)
     }
-    .contentShape(Rectangle())
+    .padding(.vertical, 5).contentShape(Rectangle())
   }
 }

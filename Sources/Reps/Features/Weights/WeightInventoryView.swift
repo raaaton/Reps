@@ -34,6 +34,7 @@ struct WeightInventoryView: View {
             LabeledContent("Maximum Objects", value: String(snapshot.maximumWeightObjects))
           }.buttonStyle(.plain)
         }
+        .listRowBackground(TrainingStyle.surface)
         Section("Items") {
           if snapshot.weightItems.isEmpty {
             Text("Add an item with +.").foregroundStyle(.secondary)
@@ -44,7 +45,7 @@ struct WeightInventoryView: View {
             } label: {
               HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                  Text(item.name).foregroundStyle(.primary)
+                  Text(item.name).font(.headline)
                   Text(
                     "\(item.quantity) × \(WorkoutLabels.weight(item.grams)) kg\(item.isEnabled ? "" : " · Disabled")"
                   )
@@ -88,7 +89,7 @@ struct WeightInventoryView: View {
         ToolbarItem(placement: .primaryAction) {
           Button("Add Item", systemImage: "plus") {
             editing = WeightItem(id: UUID().uuidString, name: "", grams: 0, isEnabled: true)
-          }.tint(.white)
+          }.tint(TrainingStyle.mark)
         }
       }
       .sheet(item: $editing) { WeightItemEditor(item: $0) }
@@ -126,6 +127,7 @@ struct WeightInventoryView: View {
         Text(error ?? "")
       }
     }
+    .trainingList()
     .navigationTitle("Added Weight")
   }
   private func remove(_ item: WeightItem) {
@@ -187,14 +189,15 @@ private struct WeightItemEditor: View {
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
-              .iconOnly
-            ).disabled(
-              saving)
+            Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark)
+              .labelStyle(
+                .iconOnly
+              ).disabled(
+                saving)
           }
           ToolbarItem(placement: .confirmationAction) {
             Button(saving ? "Saving…" : "Save", systemImage: "checkmark") { save() }
-              .tint(.white).labelStyle(.iconOnly)
+              .tint(TrainingStyle.mark).labelStyle(.iconOnly)
               .disabled(
                 saving || item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                   || weight.isEmpty || !(1...1000).contains(Int(quantity) ?? 0))
@@ -203,7 +206,7 @@ private struct WeightItemEditor: View {
             Spacer()
             Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
               focused = false
-            }.tint(.white).labelStyle(.iconOnly)
+            }.tint(TrainingStyle.mark).labelStyle(.iconOnly)
           }
         }
         .alert(
