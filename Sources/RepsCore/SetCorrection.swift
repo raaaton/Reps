@@ -20,10 +20,14 @@ extension RepsRepository {
       }
       try validateTotalLoad(added: weightGrams, bodyWeight: original.bodyWeightLoadGrams)
       let components: [LoadComponent]?
-      if weightGrams == original.weightGrams {
+      // Preserve the saved snapshot for edits to performance alone. An explicit
+      // equipment choice can replace the composition even at the same total.
+      if weightGrams == original.weightGrams,
+        load == nil || load?.components == original.components
+      {
         components = original.components
       } else if let load {
-        try validateLoad(load, grams: weightGrams)
+        try validateLoad(load, grams: weightGrams, for: exercise.definition)
         components = load.components
       } else {
         components = nil

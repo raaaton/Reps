@@ -52,6 +52,45 @@ final class SetCorrectionTests: XCTestCase, @unchecked Sendable {
       XCTFail("Terminal workout edited through active API")
     } catch {}
   }
+  func testCorrectingFromEquipmentPreservesCompositionAndRest() async throws {
+    let repository = try RepsRepository(path: ":memory:")
+    let workout = try await repository.startWorkout(
+      scheduleID: "pull-abs", now: now, calendar: calendar)
+    let exercise = try XCTUnwrap(workout.currentExercise)
+    try await repository.beginSet(
+      workoutID: workout.id, exerciseID: exercise.id, number: 1, now: now + 1)
+    try await repository.recordSet(
+      workoutID: workout.id, exerciseID: exercise.id, number: 1, repetitions: 8,
+      weightGrams: 0, load: .bodyweight, now: now + 1000)
+    let saved = try await repository.workout(id: workout.id)
+    let original = try XCTUnwrap(saved.currentExercise?.sets.first)
+    let loads = try WeightInventory.loads(items: await repository.snapshot().weightItems)
+    let equipment = try XCTUnwrap(loads.first { $0.grams == 3900 })
+    try await repository.correctSet(
+      workoutID: workout.id, exerciseID: exercise.id, original: original, repetitions: 9,
+      durationMS: nil, weightGrams: equipment.grams, load: equipment)
+    let corrected = try await repository.workout(id: workout.id)
+    XCTAssertNotNil(saved.rest)
+    XCTAssertEqual(corrected.rest, saved.rest)
+    let set = try XCTUnwrap(corrected.currentExercise?.sets.first)
+    XCTAssertEqual(set.components, equipment.components)
+    XCTAssertEqual(set.weightGrams, equipment.grams)
+    XCTAssertEqual(set.completedAt, original.completedAt)
+
+    // The same total can now come from the empty backpack alone.
+    try await repository.saveBackpackWeight(grams: 3900)
+    let replacement = try XCTUnwrap(
+      try WeightInventory.loads(
+        items: [], backpackGrams: 3900
+      ).first { $0.grams == 3900 })
+    try await repository.correctSet(
+      workoutID: workout.id, exerciseID: exercise.id, original: set, repetitions: 9,
+      durationMS: nil, weightGrams: replacement.grams, load: replacement)
+    let final = try await repository.workout(id: workout.id)
+    XCTAssertEqual(final.currentExercise?.sets.first?.components, replacement.components)
+    XCTAssertEqual(final.rest, saved.rest)
+  }
+
   func testChangedChargeDropsUnknownCompositionAndDoesNotResetRunningNextSet() async throws {
     let r = try RepsRepository(path: ":memory:")
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)

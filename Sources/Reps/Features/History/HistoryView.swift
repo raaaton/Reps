@@ -210,33 +210,14 @@ struct WorkoutSummaryList: View {
             workout.status == .completed
             ? "Completed" : workout.status == .cancelled ? "Canceled" : "In Progress"
           Text(status).font(TrainingStyle.title).accessibilityLabel("Status, \(status)")
+          let sets = workout.exercises.reduce(0) { $0 + $1.sets.count }
+          let exercises = workout.exercises.count { !$0.sets.isEmpty }
+          Text("\(exercises) exercises · \(sets) working sets").font(.headline).monospacedDigit()
           if let elapsed = workout.totalElapsedMS {
             Text("Total Time").trainingHeader().padding(.top, 8)
             Text(WorkoutLabels.elapsed(elapsed)).font(.title.bold()).monospacedDigit()
           }
         }.trainingSpotlight()
-      }
-      if let support = workout.support {
-        ForEach([SupportKind.warmUp, .stretch], id: \.self) { kind in
-          Section(kind == .warmUp ? "Warm-up" : "Stretch") {
-            ForEach(support.steps.filter { $0.kind == kind }) { step in
-              VStack(alignment: .leading, spacing: 4) {
-                Text(step.name).font(.headline)
-                if let reps = step.repetitions {
-                  Text("Set \(step.number): \(reps) reps · Bodyweight").foregroundStyle(.secondary)
-                } else if let duration = step.durationMS {
-                  Text("Hold \(step.number): \(WorkoutLabels.time(duration))").foregroundStyle(
-                    .secondary)
-                } else {
-                  Text("Not completed").foregroundStyle(.secondary)
-                }
-              }
-            }
-          }
-        }
-      }
-      if let skills = workout.skills {
-        ForEach(skills.blocks) { SkillPracticeResultSections(practice: $0) }
       }
       ForEach(workout.exercises) { exercise in
         Section(exercise.definition.displayName) {
@@ -271,13 +252,37 @@ struct WorkoutSummaryList: View {
             if case .ready(let snapshot) = store.phase,
               snapshot.exercises.contains(where: { $0.id == exercise.definition.id })
             {
-              ExerciseWorkoutGoals(exercise: exercise.definition)
+              DisclosureGroup("Next Workout") {
+                ExerciseWorkoutGoals(exercise: exercise.definition)
+              }
             }
           }
           if let feeling = exercise.feelingTenths {
             RecordedEffortRow(code: feeling, tracking: exercise.definition.tracking)
           }
         }
+      }
+      if let support = workout.support {
+        ForEach([SupportKind.warmUp, .stretch], id: \.self) { kind in
+          Section(kind == .warmUp ? "Warm-up" : "Stretch") {
+            ForEach(support.steps.filter { $0.kind == kind }) { step in
+              VStack(alignment: .leading, spacing: 4) {
+                Text(step.name).font(.headline)
+                if let reps = step.repetitions {
+                  Text("Set \(step.number): \(reps) reps · Bodyweight").foregroundStyle(.secondary)
+                } else if let duration = step.durationMS {
+                  Text("Hold \(step.number): \(WorkoutLabels.time(duration))").foregroundStyle(
+                    .secondary)
+                } else {
+                  Text("Not completed").foregroundStyle(.secondary)
+                }
+              }
+            }
+          }
+        }
+      }
+      if let skills = workout.skills {
+        ForEach(skills.blocks) { SkillPracticeResultSections(practice: $0) }
       }
       if let reportError { Section { Text(reportError).foregroundStyle(.secondary) } }
     }

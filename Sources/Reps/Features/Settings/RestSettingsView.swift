@@ -1,30 +1,29 @@
 import RepsCore
 import SwiftUI
 
-struct RestSettingsView: View {
+struct RestDurationButton: View {
+  let seconds: Int
   @State private var editing = false
 
   var body: some View {
-    TrainingContent { snapshot in
-      List {
-        Section {
-          Button {
-            editing = true
-          } label: {
-            LabeledContent("Duration", value: TrainingLabels.rest(snapshot.restSeconds))
-          }
-          .foregroundStyle(.primary)
-        } footer: {
-          Text(
-            "Used between sets. Changes apply to future workouts."
-          )
+    Button {
+      editing = true
+    } label: {
+      LabeledContent {
+        HStack(spacing: 6) {
+          Text(TrainingLabels.rest(seconds)).monospacedDigit()
+          Image(systemName: "chevron.up.chevron.down").font(.caption)
         }
+      } label: {
+        Label("Rest Between Sets", systemImage: "timer")
       }
-      .sheet(isPresented: $editing) {
-        NavigationStack { RestEditor(seconds: snapshot.restSeconds) }
-      }
+      .frame(minHeight: 44).contentShape(Rectangle())
     }
-    .navigationTitle("Rest")
+    .buttonStyle(.plain)
+    .sheet(isPresented: $editing) {
+      NavigationStack { RestEditor(seconds: seconds) }
+        .presentationDetents([.medium, .large])
+    }
   }
 }
 
@@ -80,7 +79,7 @@ struct RestEditor: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
+        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).labelStyle(
           .iconOnly
         ).disabled(saving)
       }

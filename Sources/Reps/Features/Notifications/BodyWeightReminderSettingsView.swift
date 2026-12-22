@@ -1,115 +1,89 @@
 import RepsCore
 import SwiftUI
 
-struct BodyWeightReminderSettingsView: View {
+struct BodyWeightReminderSection: View {
   @EnvironmentObject private var store: TrainingStore
-  @Environment(\.dismiss) private var dismiss
-  @State private var weekday: Int?
-  @State private var minutes: Int?
-  @State private var choosingTime = false
+  @State private var expanded = false
+  @State private var weekday = 1
   @State private var time = Date()
-  @State private var saving = false
+  @Binding var saving: Bool
   @State private var error: String?
-  @State private var loaded = false
+
+  private var preferences: NotificationPreferences { store.notificationPreferences }
+
+  private var summary: String {
+    guard preferences.weightEnabled, let day = preferences.weightWeekday,
+      let minutes = preferences.weightMinutes
+    else { return "Off" }
+    return
+      "\(TrainingLabels.weekday(day)) · \(TrainingLabels.time(minutes).formatted(date: .omitted, time: .shortened))"
+  }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          Picker("Day", selection: $weekday) {
-            Text("Choose a Day").tag(Optional<Int>.none)
-            ForEach(1...7, id: \.self) { day in
-              Text(TrainingLabels.weekday(day)).tag(Optional(day))
-            }
+    Section {
+      DisclosureGroup(isExpanded: $expanded) {
+        Picker("Day", selection: $weekday) {
+          ForEach(1...7, id: \.self) { day in
+            Text(TrainingLabels.weekday(day)).tag(day)
           }
-          Button {
-            choosingTime = true
-          } label: {
-            LabeledContent("Time") {
-              Text(
-                minutes.map { TrainingLabels.time($0).formatted(date: .omitted, time: .shortened) }
-                  ?? "Choose a Time")
-            }
-          }
-          .foregroundStyle(.primary)
-        } footer: {
-          Text("Save to enable a weekly reminder. Notifications include no weight measurements.")
         }
-      }
-      .navigationTitle("Body Weight Reminder")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", role: .cancel) { dismiss() }
+        DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+        Button(preferences.weightEnabled ? "Save Changes" : "Enable Reminder") {
+          save(enabled: true)
+        }.buttonStyle(.borderless)
+        if preferences.weightEnabled {
+          Button("Turn Off Reminder") { save(enabled: false) }.buttonStyle(.borderless)
         }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Save") { save() }
-            .disabled(weekday == nil || minutes == nil || saving)
-        }
+      } label: {
+        SettingLabel(title: "Weekly Weigh-In", symbol: "bell", detail: summary)
       }
       .disabled(saving)
-      .interactiveDismissDisabled(saving)
-      .onAppear {
-        guard !loaded else { return }
-        loaded = true
-        weekday = store.notificationPreferences.weightWeekday
-        minutes = store.notificationPreferences.weightMinutes
-        if let minutes { time = TrainingLabels.time(minutes) }
-      }
-      .sheet(isPresented: $choosingTime) {
-        NavigationStack {
-          Form {
-            DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
-              .datePickerStyle(.wheel)
-              .labelsHidden()
-              .accessibilityLabel("Reminder Time")
-          }
-          .navigationTitle("Reminder Time")
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button("Cancel", role: .cancel) { choosingTime = false }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-              Button("Done") {
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-                minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-                choosingTime = false
-              }
-            }
-          }
+      .onChange(of: expanded) { _, open in
+        if open {
+          weekday = preferences.weightWeekday ?? TrainingSnapshot.isoWeekday(on: .now)
+          time = TrainingLabels.time(preferences.weightMinutes ?? 9 * 60)
         }
       }
       .alert(
         "Notification Error",
-        isPresented: Binding(
-          get: { error != nil }, set: { if !$0 { error = nil } })
+        isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
       ) {
-        Button("OK", role: .cancel) { error = nil }
+        Button("OK", role: .cancel) {}
       } message: {
         Text(error ?? "")
+      }
+    } footer: {
+      if expanded {
+        Text(
+          "Recording your weight clears that day’s reminder. Alerts show no measurements. Open Reps every 28 days to refresh reminders."
+        )
       }
     }
   }
 
-  private func save() {
-    guard !saving, let weekday, let minutes else { return }
+  private func save(enabled: Bool) {
+    guard !saving else { return }
     saving = true
     Task {
       defer { saving = false }
       do {
-        let reminders = LocalReminderCoordinator.shared
-        try await reminders.requestPermissionIfNeeded()
-        guard reminders.authorization == .allowed else {
-          throw TrainingError.invalid(
-            "Allow notifications in iOS Notification Settings, then save your reminder again.")
+        if enabled {
+          let reminders = LocalReminderCoordinator.shared
+          try await reminders.requestPermissionIfNeeded()
+          guard reminders.authorization == .allowed else {
+            throw TrainingError.invalid(
+              "Allow notifications in iOS Notification Settings, then save your reminder again.")
+          }
         }
-        var preferences = store.notificationPreferences
-        preferences.weightEnabled = true
-        preferences.weightWeekday = weekday
-        preferences.weightMinutes = minutes
-        try await store.saveNotificationPreferences(preferences)
-        dismiss()
+        var updated = store.notificationPreferences
+        updated.weightEnabled = enabled
+        if enabled {
+          let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+          updated.weightWeekday = weekday
+          updated.weightMinutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        }
+        try await store.saveNotificationPreferences(updated)
+        expanded = false
       } catch { self.error = error.localizedDescription }
     }
   }

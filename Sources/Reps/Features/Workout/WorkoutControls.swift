@@ -67,7 +67,7 @@ struct WorkoutEffortForm: View {
   var body: some View {
     Group {
       Section {
-        WorkoutEffortPicker(tracking: exercise.definition.tracking, effort: $effort)
+        ReserveChoices(tracking: exercise.definition.tracking, selection: $effort)
         if let effort {
           ProgressionResult(
             assessment: Progression.assess(
@@ -206,5 +206,39 @@ struct WorkoutTimerDisplay: View {
       .monospacedDigit().minimumScaleFactor(0.32).lineLimit(1)
       .frame(maxWidth: .infinity).padding(.vertical, 4)
       .accessibilityLabel(label).accessibilityValue(value)
+  }
+}
+
+private struct ReserveChoices: View {
+  let tracking: TrackingMode
+  @Binding var selection: Int?
+  @Environment(\.dynamicTypeSize) private var size
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(tracking == .repetitions ? "Reps in Reserve" : "Time in Reserve").font(.headline)
+      LazyVGrid(
+        columns: Array(repeating: GridItem(.flexible()), count: size.isAccessibilitySize ? 1 : 2)
+      ) {
+        ForEach(WorkoutRIR.allCases, id: \.self) { value in
+          let selected = selection == value.code
+          Button {
+            selection = value.code
+          } label: {
+            HStack {
+              Text(WorkoutLabels.reserve(value, tracking: tracking)).font(.headline)
+              if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(selected ? TrainingStyle.paper : TrainingStyle.mark)
+            .background(
+              selected ? TrainingStyle.mark : TrainingStyle.surface, in: .rect(cornerRadius: 14)
+            )
+            .contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        }
+      }
+    }
   }
 }

@@ -32,6 +32,14 @@ class SkillStyleTests(unittest.TestCase):
         self.assertNotIn('.trainingSpotlight()', summary)
         self.assertNotIn('.listRowBackground(', summary)
 
+    def test_switch_track_has_its_own_tint(self):
+        app = ROOT / 'Sources/Reps'
+        self.assertIn('.toggleStyle(TrainingSwitchStyle())', (app / 'App/RepsApp.swift').read_text())
+        switch = (app / 'Shared/TrainingStyle.swift').read_text().split('struct TrainingSwitchStyle: ToggleStyle')[1].split('struct SettingLabel')[0]
+        self.assertIn('.toggleStyle(.switch)', switch)
+        self.assertIn('.tint(Color(white:', switch)
+        self.assertNotIn('.tint(TrainingStyle.mark)', switch)
+
     def test_block_sheet_is_owned_by_workout_editor(self):
         section = (SKILLS / 'SkillBlockEditor.swift').read_text().split('struct ScheduleSkillSection: View')[1]
         self.assertNotIn('.sheet(', section)

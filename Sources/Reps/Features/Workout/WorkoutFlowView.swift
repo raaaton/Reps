@@ -57,7 +57,23 @@ private struct WorkoutPreparationView: View {
   var body: some View {
     TrainingContent { snapshot in
       if let schedule = snapshot.schedules.first(where: { $0.id == scheduleID }) {
+        let assignments = snapshot.workoutAssignments(for: schedule)
         List {
+          BackpackPreparation(snapshot: snapshot, assignments: assignments, overrides: $overrides)
+          Section {
+            RestDurationButton(seconds: snapshot.restSeconds)
+            StretchingSettingRow(enabled: snapshot.stretchingEnabled)
+            NavigationLink {
+              WeightInventoryView()
+            } label: {
+              SettingLabel(
+                title: "Equipment", symbol: "backpack", detail: snapshot.equipmentSummary)
+            }
+          } header: {
+            Text("Workout Settings")
+          } footer: {
+            Text("Equipment, rest and stretching apply to all new workouts.")
+          }
           if !schedule.skills.isEmpty {
             Section("Skills · " + schedule.skillPlacement.name) {
               ForEach(schedule.skills) { block in
@@ -85,47 +101,32 @@ private struct WorkoutPreparationView: View {
               }
             }
           }
-          let assignments = snapshot.workoutAssignments(for: schedule)
           if let first = assignments.first {
             WorkoutSupportPreview(
               first: first.exercise, goal: first.goal,
-              override: overrides[first.assignmentID]
-                ?? store.equipmentLoad(first.goal?.load ?? .bodyweight, for: first.exercise),
+              override: first.preparedLoad(in: snapshot, overrides: overrides),
               restSeconds: snapshot.restSeconds,
               stretchingEnabled: snapshot.stretchingEnabled,
               stretch: $stretch, stretchSeconds: $stretchSeconds, warmUpSets: $warmUpSets)
           }
-          Section("Planned Exercises") {
-            ForEach(assignments) { assignment in
-              let exercise = assignment.exercise
-              VStack(alignment: .leading, spacing: 4) {
-                ExerciseGoalRow(
-                  exercise: exercise, scheduleID: schedule.id,
-                  assignmentID: assignment.assignmentID, showsName: true
-                )
-              }
-            }
-          }
-          BackpackPreparation(
-            assignments: assignments, overrides: $overrides)
-          Section {
-            LabeledContent(
-              "Rest Between Sets", value: TrainingLabels.rest(snapshot.restSeconds))
-          } footer: {
-            Text(
-              "Goals and rest duration stay fixed during this workout."
-            )
-          }
         }
         .safeAreaInset(edge: .bottom) {
           Button {
-            start()
+            start(assignments: assignments)
           } label: {
             WorkoutActionLabel(
               title: starting
                 ? "Starting…" : (restartingWorkoutID != nil ? "Start Again" : "Start Workout"),
               systemImage: "play.fill", isWorking: starting)
-          }.trainingAction().controlSize(.large).disabled(starting)
+          }.trainingAction().controlSize(.large)
+            .disabled(
+              starting || assignments.isEmpty || !schedule.isEnabled
+                || assignments.contains { assignment in
+                  !store.isLoadAvailable(
+                    assignment.preparedLoad(in: snapshot, overrides: overrides),
+                    for: assignment.exercise)
+                }
+            )
             .padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
         }
         .trainingList()
@@ -146,7 +147,10 @@ private struct WorkoutPreparationView: View {
     }
   }
 
-  private func start() {
+  private func start(assignments: [ExerciseWorkoutTarget]) {
+    guard !starting else { return }
+    let ids = Set(assignments.map(\.assignmentID))
+    let selected = overrides.filter { ids.contains($0.key) }
     starting = true
     Task {
       defer { starting = false }
@@ -154,7 +158,7 @@ private struct WorkoutPreparationView: View {
         onStart(
           try await store.startWorkout(
             scheduleID: scheduleID, restartingWorkoutID: restartingWorkoutID,
-            loadOverrides: overrides, stretch: stretch,
+            loadOverrides: selected, stretch: stretch,
             stretchSeconds: stretchSeconds, warmUpSets: warmUpSets))
       } catch {
         self.error = error.localizedDescription
@@ -241,7 +245,7 @@ struct WorkoutSessionView: View {
       }
       .sheet(item: $loadSelection) { selection in
         LoadPicker(
-          loads: store.loadChoices(retaining: selection.selected, for: selection.exercise),
+          exercise: selection.exercise,
           selected: selection.selected,
           onClose: { loadSelection = nil },
           onSelect: selection.onSelect)
@@ -250,7 +254,7 @@ struct WorkoutSessionView: View {
         if let exercise = session?.exercises.first(where: {
           $0.sets.contains(where: { $0.id == set.id })
         }) {
-          SetCorrectionEditor(workoutID: workoutID, exerciseID: exercise.id, set: set)
+          SetCorrectionEditor(workoutID: workoutID, exercise: exercise, set: set)
         }
       }
       .task(id: store.workouts.active?.id == workoutID) {
@@ -268,8 +272,13 @@ struct WorkoutSessionView: View {
           }
         case .support:
           WorkoutSupportFlowView(workout: session).id(session.currentSupport?.id)
-        case .resting where session.isSupportRest:
-          WorkoutSupportFlowView(workout: session).id(session.rest?.id)
+        case .resting:
+          if let rest = session.rest {
+            RestStage(workout: session, rest: rest, busy: busy, correct: { correcting = $0 }) {
+              action in
+              perform { try await store.changeRest(id: rest.id, action: action) }
+            }.id(rest.id)
+          }
         case .completed, .cancelled:
           WorkoutSummaryList(workout: session, showsProgression: true)
             .transition(.opacity)
@@ -277,29 +286,10 @@ struct WorkoutSessionView: View {
           if let exercise = session.currentExercise {
             List {
               Section {
-                VStack(alignment: .leading, spacing: 8) {
-                  let index = session.exercises.firstIndex(where: { $0.id == exercise.id }) ?? 0
-                  Text("Exercise \(index + 1) of \(session.exercises.count)")
-                    .trainingHeader()
-                  Text(exercise.definition.displayName).font(TrainingStyle.title)
-                    .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
-                  ProgressView(
-                    value: Double(session.exercises.reduce(0) { $0 + $1.sets.count }),
-                    total: Double(session.exercises.reduce(0) { $0 + $1.definition.setCount })
-                  ).tint(.white).padding(.vertical, 4).accessibilityLabel("Workout sets completed")
-                  Text(TrainingLabels.target(exercise.definition))
-                    .font(.subheadline).foregroundStyle(.secondary)
-                  if exercise.definition.tracking == .duration {
-                    WorkoutSetProgress(exercise: exercise)
-                  }
-                  WorkoutGoalLabel(exercise: exercise)
-                }
-                .environment(\.colorScheme, .dark)
-                .trainingSpotlight()
-              }
-              if exercise.definition.tracking == .repetitions {
-                setLog(for: session, exercise: exercise)
+                ExerciseHeading(session: session, exercise: exercise)
+              }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+              if exercise.canChangeVariant {
+                WorkoutVariantPicker(workout: session, exercise: exercise)
               }
               switch session.phase {
               case .readySet:
@@ -327,22 +317,14 @@ struct WorkoutSessionView: View {
               case .completedSet:
                 StoppedTimedSetForm(workout: session, exercise: exercise)
                   .id("\(exercise.id)-\(exercise.definition.variantID)-\(exercise.sets.count)")
-              case .resting:
-                if let message = store.liveActivityMessage {
-                  Section {
-                    Text(message).foregroundStyle(.secondary)
-                    Button("Retry Live Activity") {
-                      Task { await store.refreshLiveActivity(retry: true) }
-                    }
-                  }
-                }
+              case .resting: EmptyView()
               case .feeling:
                 WorkoutEffortForm(workout: session, exercise: exercise).id(
                   exercise.definition.variantID)
               case .skills, .support, .completed, .cancelled: EmptyView()
               }
-              if exercise.canChangeVariant {
-                WorkoutVariantPicker(workout: session, exercise: exercise)
+              if exercise.definition.tracking == .repetitions {
+                setLog(for: session, exercise: exercise)
               }
               Section {
                 if exercise.definition.tracking == .duration {
@@ -375,14 +357,6 @@ struct WorkoutSessionView: View {
               }
             }
             .id(exercise.id)
-            .modifier(RestBackdrop(active: session.phase == .resting))
-            .safeAreaInset(edge: .bottom) {
-              if session.phase == .resting, let rest = session.rest {
-                RestBar(rest: rest, nextSet: exercise.sets.count + 1) { action in
-                  perform { try await store.changeRest(id: rest.id, action: action) }
-                }.disabled(busy)
-              }
-            }
             .repsAnimation(value: session.phase)
             .repsAnimation(value: exercise.id)
             .trainingList()

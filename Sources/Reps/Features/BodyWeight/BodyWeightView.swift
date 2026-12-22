@@ -55,6 +55,7 @@ struct BodyWeightView: View {
             }
           }.listRowBackground(Color.clear)
         }
+        BodyWeightReminderSection(saving: $busy)
         if !store.bodyWeights.isEmpty {
           Section("All Measurements") {
             ForEach(store.bodyWeights.reversed()) { measurement in

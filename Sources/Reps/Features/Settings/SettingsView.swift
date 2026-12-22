@@ -1,61 +1,67 @@
+import RepsCore
 import SwiftUI
 
 enum SettingsDestination: Hashable { case notifications }
 
 struct SettingsView: View {
+  @EnvironmentObject private var store: TrainingStore
+  @ObservedObject private var reminders = LocalReminderCoordinator.shared
   @AppStorage(RepsHaptics.preferenceKey) private var hapticsEnabled = true
   var testNotificationOpened = false
 
   var body: some View {
     List {
-      Section("Training") {
-        NavigationLink {
-          WeightInventoryView()
-        } label: {
-          Label("Added Weight", systemImage: "backpack")
-        }
-
-        NavigationLink {
-          RestSettingsView()
-        } label: {
-          Label("Rest", systemImage: "timer")
-        }
-
-        TrainingContent { snapshot in
+      TrainingContent { snapshot in
+        Section("Workout") {
+          RestDurationButton(seconds: snapshot.restSeconds)
           StretchingSettingRow(enabled: snapshot.stretchingEnabled)
+          Toggle("Haptic Feedback", systemImage: "hand.tap", isOn: $hapticsEnabled)
+        }
+        Section("Equipment & Goals") {
+          NavigationLink {
+            WeightInventoryView()
+          } label: {
+            SettingLabel(
+              title: "Added Weight", symbol: "backpack",
+              detail: snapshot.equipmentSummary)
+          }
+          NavigationLink {
+            ExercisesView()
+          } label: {
+            SettingLabel(
+              title: "Exercises", symbol: "figure.strengthtraining.traditional",
+              detail: "Progressions, bar and body weight")
+          }
+        }
+        Section("Schedule") {
+          NavigationLink {
+            PlanningView()
+          } label: {
+            let count = snapshot.schedules.filter {
+              $0.isEnabled && !snapshot.exercises(for: $0).isEmpty
+            }.count
+            SettingLabel(
+              title: "Weekly Program", symbol: "calendar",
+              detail: count == 1 ? "1 workout per week" : "\(count) workouts per week")
+          }
+          NavigationLink(value: SettingsDestination.notifications) {
+            SettingLabel(
+              title: "Notifications", symbol: "bell", detail: notificationDetail(snapshot))
+          }
         }
       }
-
-      Section("Reminders and Privacy") {
-        NavigationLink(value: SettingsDestination.notifications) {
-          Label("Notifications", systemImage: "bell")
-        }
-
+      Section("Privacy & Data") {
         NavigationLink {
           VaultSettingsView()
         } label: {
           Label("Private Vault", systemImage: "lock")
         }
-      }
-
-      Section {
-        Toggle("Haptic Feedback", systemImage: "hand.tap", isOn: $hapticsEnabled)
-      } header: {
-        Text("Interaction")
-      } footer: {
-        Text(
-          "Feedback during sets, rest and data selection. System controls keep their iOS settings."
-        )
-      }
-
-      Section("Data") {
         NavigationLink {
           TrainingTransferView()
         } label: {
           Label("Import and Export", systemImage: "externaldrive")
         }
       }
-
       Section {
         NavigationLink {
           AboutView()
@@ -64,8 +70,6 @@ struct SettingsView: View {
         }
       }
     }
-    .trainingList()
-    .environment(\.defaultMinListRowHeight, 58)
     .navigationTitle("Settings")
     .scrollBounceBehavior(.basedOnSize)
     .navigationDestination(for: SettingsDestination.self) { destination in
@@ -74,9 +78,32 @@ struct SettingsView: View {
       }
     }
   }
+
+  private func notificationDetail(_ snapshot: TrainingSnapshot) -> String {
+    let preferences = store.notificationPreferences
+    if reminders.authorization == .denied { return "Disabled in iOS" }
+    var parts: [String] = []
+    if preferences.workoutsEnabled {
+      let hasTime = snapshot.schedules.contains {
+        $0.isEnabled && $0.reminderMinutes != nil && !snapshot.exercises(for: $0).isEmpty
+      }
+      parts.append(hasTime ? "Workouts" : "Choose workout times")
+    }
+    if preferences.weightEnabled { parts.append("Body weight") }
+    if preferences.photosEnabled { parts.append("Photos") }
+    return parts.isEmpty ? "Reminders off" : parts.joined(separator: " · ")
+  }
 }
 
-private struct StretchingSettingRow: View {
+extension TrainingSnapshot {
+  var equipmentSummary: String {
+    let bag = "Backpack \(WorkoutLabels.weight(backpackWeightGrams)) kg"
+    if let barWeightGrams { return bag + " · Bar \(WorkoutLabels.weight(barWeightGrams)) kg" }
+    return bag + " · Add a bar"
+  }
+}
+
+struct StretchingSettingRow: View {
   @EnvironmentObject private var store: TrainingStore
   let enabled: Bool
   @State private var saving = false

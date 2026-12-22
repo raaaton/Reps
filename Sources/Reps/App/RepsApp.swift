@@ -51,6 +51,7 @@ struct RepsApp: App {
     WindowGroup {
       rootView
         .tint(TrainingStyle.mark)
+        .toggleStyle(TrainingSwitchStyle())
         .environmentObject(store)
         .environmentObject(vault)
         .onReceive(

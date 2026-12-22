@@ -5,6 +5,12 @@ public struct ExerciseWorkoutTarget: Identifiable, Equatable, Sendable {
   public let assignmentID: String
   public let exercise: TrainingExercise
   public let goal: ExerciseGoal?
+
+  public func preparedLoad(in snapshot: TrainingSnapshot, overrides: [String: AvailableLoad])
+    -> AvailableLoad
+  {
+    overrides[assignmentID] ?? snapshot.equipmentLoad(goal?.load ?? .bodyweight, for: exercise)
+  }
 }
 
 extension TrainingSnapshot {

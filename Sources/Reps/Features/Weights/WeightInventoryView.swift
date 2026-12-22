@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WeightInventoryView: View {
   @EnvironmentObject private var store: TrainingStore
+  var managingFromPicker = false
   @State private var editing: WeightItem?
   @State private var deleting: WeightItem?
   @State private var busy = false
@@ -13,31 +14,101 @@ struct WeightInventoryView: View {
   var body: some View {
     TrainingContent { snapshot in
       List {
-        Section {
-          Button {
-            editingBackpack = true
-          } label: {
-            LabeledContent(
-              "Backpack", value: "\(WorkoutLabels.weight(snapshot.backpackWeightGrams)) kg")
-          }.buttonStyle(.plain)
-          Button {
-            editingBar = true
-          } label: {
-            LabeledContent(
-              "Bar",
-              value: snapshot.barWeightGrams.map { "\(WorkoutLabels.weight($0)) kg" }
-                ?? "Set Weight")
-          }.buttonStyle(.plain)
-          Button {
-            editingMaximum = true
-          } label: {
-            LabeledContent("Maximum Objects", value: String(snapshot.maximumWeightObjects))
-          }.buttonStyle(.plain)
+        let unavailable = snapshot.schedules.filter(\.isEnabled).flatMap {
+          snapshot.workoutAssignments(for: $0)
+        }.filter { target in
+          !store.isLoadAvailable(
+            target.preparedLoad(in: snapshot, overrides: [:]), for: target.exercise)
         }
-        .listRowBackground(TrainingStyle.surface)
-        Section("Items") {
-          if snapshot.weightItems.isEmpty {
-            Text("Add an item with +.").foregroundStyle(.secondary)
+        if !managingFromPicker && !unavailable.isEmpty {
+          Section("Review Loads") {
+            ForEach(unavailable) { target in
+              VStack(alignment: .leading, spacing: 6) {
+                Text(target.schedule.name).trainingHeader()
+                ExerciseGoalRow(
+                  exercise: target.exercise, scheduleID: target.schedule.id,
+                  assignmentID: target.assignmentID, showsName: true)
+              }
+            }
+          }
+        }
+        Section {
+          NavigationLink {
+            LoadCombinations()
+          } label: {
+            VStack(alignment: .leading, spacing: 6) {
+              Text("Available Loads").trainingHeader()
+              let choices = WeightInventory.spacedLoads(store.availableLoads).filter {
+                $0.grams > 0
+              }
+              if let first = choices.first, let last = choices.last {
+                Text(
+                  first == last
+                    ? first.weightTitle : "\(WorkoutLabels.weight(first.grams))–\(last.weightTitle)"
+                )
+                .font(.title.bold()).monospacedDigit()
+                Text(choices.count == 1 ? "1 backpack load" : "\(choices.count) backpack loads")
+                  .font(.subheadline).foregroundStyle(.secondary)
+              } else {
+                Text("Bodyweight only").font(.headline)
+              }
+            }.padding(.vertical, 6)
+          }
+        }
+        Section {
+          equipmentButton(
+            "Empty Backpack", symbol: "backpack",
+            value: "\(WorkoutLabels.weight(snapshot.backpackWeightGrams)) kg"
+          ) { editingBackpack = true }
+          equipmentButton(
+            "Maximum Objects", symbol: "shippingbox",
+            value: String(snapshot.maximumWeightObjects)
+          ) { editingMaximum = true }
+        } header: {
+          Text("Backpack")
+        } footer: {
+          Text(
+            "Each load includes the empty backpack. The limit counts individual objects inside it.")
+        }
+        Section {
+          equipmentButton(
+            "Bar Weight", symbol: "dumbbell",
+            value: snapshot.barWeightGrams.map { "\(WorkoutLabels.weight($0)) kg" } ?? "Set Weight"
+          ) { editingBar = true }
+          if !managingFromPicker, snapshot.barWeightGrams != nil {
+            if snapshot.exercises.isEmpty {
+              NavigationLink("Set Up Exercises") { ExercisesView() }
+            } else {
+              DisclosureGroup {
+                ForEach(snapshot.exercises) { exercise in
+                  Toggle(
+                    exercise.name,
+                    isOn: Binding(
+                      get: { exercise.barEnabled == true },
+                      set: { enabled in setBar(enabled, for: exercise) }))
+                }
+              } label: {
+                let enabled = snapshot.exercises.filter { $0.barEnabled == true }
+                SettingLabel(
+                  title: "Use Bar by Exercise", symbol: "list.bullet",
+                  detail: enabled.isEmpty
+                    ? "No exercises selected"
+                    : enabled.map(\.name).joined(separator: ", "))
+              }
+            }
+          }
+        } header: {
+          Text("Bar")
+        } footer: {
+          Text(
+            snapshot.barWeightGrams == nil
+              ? "Set the bar weight first, then choose which exercises use it."
+              : "Selected exercises include the bar once, with or without the backpack. Changes apply to future workouts."
+          )
+        }
+        Section {
+          Button("Add Item", systemImage: "plus.circle.fill") {
+            editing = WeightItem(id: UUID().uuidString, name: "", grams: 0, isEnabled: true)
           }
           ForEach(snapshot.weightItems) { item in
             Button {
@@ -66,32 +137,11 @@ struct WeightInventoryView: View {
                 RepsDestructiveButton("Delete", systemImage: "trash") { deleting = item }
               }
           }
-        }
-        Section {
-          ForEach(WeightInventory.spacedLoads(store.availableLoads)) { load in
-            if load.grams == 0 {
-              Text("Bodyweight · 0 kg")
-            } else {
-              DisclosureGroup("\(WorkoutLabels.weight(load.grams)) kg") {
-                ForEach(load.components) { component in
-                  LabeledContent(
-                    component.displayName, value: "\(WorkoutLabels.weight(component.grams)) kg")
-                }
-              }
-            }
-          }
         } header: {
-          Text("Available Loads")
+          Text("Items")
         }
       }
       .disabled(busy)
-      .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Button("Add Item", systemImage: "plus") {
-            editing = WeightItem(id: UUID().uuidString, name: "", grams: 0, isEnabled: true)
-          }.tint(TrainingStyle.mark)
-        }
-      }
       .sheet(item: $editing) { WeightItemEditor(item: $0) }
       .sheet(isPresented: $editingBackpack) {
         EquipmentWeightEditor(title: "Backpack", grams: snapshot.backpackWeightGrams) {
@@ -127,9 +177,36 @@ struct WeightInventoryView: View {
         Text(error ?? "")
       }
     }
-    .trainingList()
-    .navigationTitle("Added Weight")
+    .navigationTitle("Added Weight").navigationBarTitleDisplayMode(.inline)
   }
+  private func equipmentButton(
+    _ title: String, symbol: String, value: String,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      LabeledContent {
+        HStack(spacing: 6) {
+          Text(value).monospacedDigit()
+          Image(systemName: "chevron.up.chevron.down").font(.caption)
+        }
+      } label: {
+        Label(title, systemImage: symbol)
+      }
+      .frame(minHeight: 44).contentShape(Rectangle())
+    }.buttonStyle(.plain)
+  }
+
+  private func setBar(_ enabled: Bool, for exercise: TrainingExercise) {
+    guard !busy else { return }
+    busy = true
+    var updated = exercise
+    updated.barEnabled = enabled ? true : nil
+    Task {
+      defer { busy = false }
+      do { try await store.saveExercise(updated) } catch { self.error = error.localizedDescription }
+    }
+  }
+
   private func remove(_ item: WeightItem) {
     deleting = nil
     busy = true
@@ -235,5 +312,59 @@ private struct WeightItemEditor: View {
         dismiss()
       } catch { self.error = error.localizedDescription }
     }
+  }
+}
+
+private struct LoadCombinations: View {
+  @EnvironmentObject private var store: TrainingStore
+  @State private var includeBar = false
+
+  var body: some View {
+    TrainingContent { snapshot in
+      let base = store.availableLoads
+      let loads =
+        includeBar
+        ? snapshot.barWeightGrams.map {
+          WeightInventory.barLoads(from: base, barGrams: $0)
+        } ?? base : base
+      List {
+        if snapshot.barWeightGrams != nil {
+          Picker("Equipment", selection: $includeBar) {
+            Text("Without Bar").tag(false)
+            Text("With Bar").tag(true)
+          }.pickerStyle(.segmented).listRowBackground(Color.clear)
+        }
+        Section {
+          ForEach(WeightInventory.spacedLoads(loads)) { load in
+            if load.grams == 0 {
+              Text("Bodyweight · 0 kg")
+            } else {
+              DisclosureGroup {
+                ForEach(load.components) { component in
+                  LabeledContent(
+                    component.id == WeightInventory.bag.id ? "Backpack" : component.displayName,
+                    value: "\(WorkoutLabels.weight(component.grams)) kg")
+                }
+              } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(load.weightTitle).font(.headline)
+                  Text(
+                    load.components.map {
+                      $0.id == WeightInventory.bag.id ? "Backpack" : $0.displayName
+                    }
+                    .joined(separator: " + ")
+                  ).font(.subheadline).foregroundStyle(.secondary)
+                }.padding(.vertical, 4)
+              }
+            }
+          }
+        } footer: {
+          Text(
+            "For similar weights, Reps prioritizes fewer objects and spaces choices at least 0.5 kg apart."
+          )
+        }
+      }
+    }
+    .navigationTitle("Available Loads").navigationBarTitleDisplayMode(.inline)
   }
 }

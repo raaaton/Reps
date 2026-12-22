@@ -55,11 +55,6 @@ final class TrainingStore: ObservableObject {
     return snapshot.loads(availableLoads, for: exercise)
   }
 
-  func equipmentLoad(_ load: AvailableLoad, for exercise: TrainingExercise) -> AvailableLoad {
-    guard case .ready(let snapshot) = phase else { return load }
-    return snapshot.equipmentLoad(load, for: exercise)
-  }
-
   private var refreshingWorkouts = false
   private var workoutRefreshPending = false
   private var pendingRestFeedback = false
@@ -155,6 +150,10 @@ final class TrainingStore: ObservableObject {
 
   func saveStretching(enabled: Bool) async throws {
     try await commit { try await $0.saveStretching(enabled: enabled) }
+  }
+
+  func setWorkoutReminder(scheduleID: String, minutes: Int?) async throws {
+    try await commit { try await $0.setWorkoutReminder(scheduleID: scheduleID, minutes: minutes) }
   }
 
   func saveNotificationPreferences(_ preferences: NotificationPreferences) async throws {
@@ -380,12 +379,12 @@ final class TrainingStore: ObservableObject {
   }
   func correctSet(
     workoutID: String, exerciseID: String, original: WorkoutSet, repetitions: Int?,
-    durationMS: Int?, weightGrams: Int
+    durationMS: Int?, weightGrams: Int, load: AvailableLoad?
   ) async throws {
     try await commit {
       try await $0.correctSet(
         workoutID: workoutID, exerciseID: exerciseID, original: original, repetitions: repetitions,
-        durationMS: durationMS, weightGrams: weightGrams)
+        durationMS: durationMS, weightGrams: weightGrams, load: load)
     }
   }
   func progressReports(workoutID: String) async throws -> [ExerciseReport] {

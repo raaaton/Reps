@@ -51,3 +51,33 @@ struct TrainingNumber: View {
       .lineLimit(1).minimumScaleFactor(0.55)
   }
 }
+
+// A white app tint in dark mode would hide the system switch thumb.
+struct TrainingSwitchStyle: ToggleStyle {
+  @Environment(\.colorScheme) private var scheme
+
+  func makeBody(configuration: Configuration) -> some View {
+    Toggle(configuration)
+      .toggleStyle(.switch)
+      .tint(Color(white: scheme == .dark ? 0.53 : 0.15))
+  }
+}
+
+struct SettingLabel: View {
+  let title: String
+  let symbol: String
+  let detail: String
+
+  var body: some View {
+    Label {
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.body.weight(.medium))
+        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+      }
+    } icon: {
+      Image(systemName: symbol)
+    }
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
+  }
+}

@@ -5,21 +5,32 @@ struct SetCorrectionEditor: View {
   @EnvironmentObject private var store: TrainingStore
   @Environment(\.dismiss) private var dismiss
   let workoutID: String
-  let exerciseID: String
+  let exercise: WorkoutExercise
+  @State private var choosing = false
+  @State private var picked: AvailableLoad?
   let original: WorkoutSet
   @State private var performance: String
   @State private var weight: String
   @State private var saving = false
   @State private var error: String?
   @FocusState private var focused: Bool
-  init(workoutID: String, exerciseID: String, set: WorkoutSet) {
+  init(workoutID: String, exercise: WorkoutExercise, set: WorkoutSet) {
     self.workoutID = workoutID
-    self.exerciseID = exerciseID
+    self.exercise = exercise
     original = set
     _performance = State(
       initialValue: set.repetitions.map(String.init) ?? WorkoutLabels.weight(set.durationMS ?? 0))
     _weight = State(initialValue: WorkoutLabels.weight(set.weightGrams))
   }
+  private var composition: AvailableLoad? {
+    guard let grams = try? WorkoutWeight.grams(weight) else { return nil }
+    if let picked, picked.grams == grams { return picked }
+    if grams == original.weightGrams {
+      return original.components.map { AvailableLoad(grams: grams, components: $0) }
+    }
+    return nil
+  }
+
   var body: some View {
     NavigationStack {
       Form {
@@ -34,10 +45,30 @@ struct SetCorrectionEditor: View {
               .trailing
             ).focused($focused)
           }
+          Button("Choose from Equipment", systemImage: "backpack") {
+            focused = false
+            choosing = true
+          }
+          if let composition, composition.grams > 0 {
+            Text(composition.packingList).font(.subheadline).foregroundStyle(.secondary)
+          }
         } footer: {
-          Text(
-            "Rest, other sets and timestamps stay unchanged. Changing the load removes its original composition."
-          )
+          if composition == nil, (try? WorkoutWeight.grams(weight)) != original.weightGrams {
+            Text("A manual weight is recorded without an equipment breakdown.")
+          } else {
+            Text("Rest, other sets and timestamps stay unchanged.")
+          }
+        }
+      }
+      .sheet(isPresented: $choosing) {
+        LoadPicker(
+          exercise: exercise.definition,
+          selected: composition
+            ?? AvailableLoad(
+              grams: (try? WorkoutWeight.grams(weight)) ?? original.weightGrams, components: [])
+        ) { choice in
+          picked = choice
+          weight = WorkoutLabels.weight(choice.grams)
         }
       }
       .disabled(saving).interactiveDismissDisabled(saving)
@@ -46,7 +77,7 @@ struct SetCorrectionEditor: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
+          Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).labelStyle(
             .iconOnly
           ).disabled(
             saving)
@@ -60,7 +91,7 @@ struct SetCorrectionEditor: View {
           Spacer()
           Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
             focused = false
-          }.tint(.white).labelStyle(.iconOnly)
+          }.tint(TrainingStyle.mark).labelStyle(.iconOnly)
         }
       }
       .alert(
@@ -84,8 +115,8 @@ struct SetCorrectionEditor: View {
         let duration = original.repetitions == nil ? try WorkoutWeight.grams(performance) : nil
         let grams = try WorkoutWeight.grams(weight)
         try await store.correctSet(
-          workoutID: workoutID, exerciseID: exerciseID, original: original, repetitions: reps,
-          durationMS: duration, weightGrams: grams)
+          workoutID: workoutID, exerciseID: exercise.id, original: original, repetitions: reps,
+          durationMS: duration, weightGrams: grams, load: composition)
         dismiss()
       } catch { self.error = error.localizedDescription }
     }

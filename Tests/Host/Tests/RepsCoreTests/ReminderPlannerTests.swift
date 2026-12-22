@@ -19,6 +19,29 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
       NotificationPreferences(workoutsEnabled: true, photosEnabled: true, photoMinutes: 360))
     return try await repository.reminderContext()
   }
+  func testReminderOnlyEditsPreserveWorkoutAndGlobalSwitch() async throws {
+    let repository = try RepsRepository(path: ":memory:")
+    let initial = try await repository.snapshot()
+    var expected = initial
+    let index = try XCTUnwrap(expected.schedules.firstIndex { $0.id == "legs" })
+    for minutes in [0, 1439, nil] as [Int?] {
+      try await repository.setWorkoutReminder(scheduleID: "legs", minutes: minutes)
+      expected.schedules[index].reminderMinutes = minutes
+      let saved = try await repository.snapshot()
+      XCTAssertEqual(saved, expected)
+    }
+    for (id, value) in [("legs", 1440), ("legs", -1), ("deleted", 540)] {
+      do {
+        try await repository.setWorkoutReminder(scheduleID: id, minutes: value)
+        XCTFail("Invalid reminder accepted")
+      } catch TrainingError.invalid {}
+    }
+    let final = try await repository.reminderContext()
+    XCTAssertFalse(final.preferences.workoutsEnabled)
+    let saved = try await repository.snapshot()
+    XCTAssertEqual(saved, expected)
+  }
+
   func testConcreteHorizonMinutesAndMonthlyWithoutPrivateContent() async throws {
     let plan = try ReminderPlanner.plan(
       context: await context(), now: date("2026-10-12T10:00:00Z"), calendar: calendar)

@@ -1,6 +1,23 @@
 import Foundation
 
 extension RepsRepository {
+  // A reminder edit must never rewrite exercises or goals from an old schedule draft.
+  public func setWorkoutReminder(scheduleID: String, minutes: Int?) throws {
+    if let minutes, !(0..<1440).contains(minutes) {
+      throw TrainingError.invalid("Choose a valid reminder time.")
+    }
+    try database.transaction {
+      guard
+        try database.query("SELECT id FROM schedules WHERE id=?", [.text(scheduleID)]).first != nil
+      else {
+        throw TrainingError.invalid("This workout no longer exists.")
+      }
+      try database.execute(
+        "UPDATE schedules SET reminder_minutes=? WHERE id=?",
+        [minutes.map(SQLValue.integer) ?? .null, .text(scheduleID)])
+    }
+  }
+
   func readNotificationPreferences() throws -> NotificationPreferences {
     guard let row = try database.query("SELECT * FROM notification_preferences WHERE id=1").first
     else { throw TrainingError.storage }

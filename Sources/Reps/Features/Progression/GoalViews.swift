@@ -152,7 +152,7 @@ struct GoalEditor: View {
       .toolbar {
         if path.isEmpty {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Close", systemImage: "xmark") { dismiss() }.tint(.white).disabled(
+            Button("Close", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).disabled(
               saving)
           }
         }
@@ -290,7 +290,7 @@ private struct GoalCustomizationView: View {
           Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
             durationFocused = nil
           }
-          .tint(.white).labelStyle(.iconOnly)
+          .tint(TrainingStyle.mark).labelStyle(.iconOnly)
         }
       }
       ToolbarItem(placement: .confirmationAction) {

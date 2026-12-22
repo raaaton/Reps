@@ -64,7 +64,7 @@ struct WorkoutSupportPreview: View {
   }
 }
 
-private func supportTarget(_ step: WorkoutSupportStep) -> String {
+func supportTarget(_ step: WorkoutSupportStep) -> String {
   if let reps = step.targetRepetitions { return "\(reps) reps" }
   if let ms = step.targetDurationMS {
     return "\((Double(ms) / 1000).formatted(.number.precision(.fractionLength(0...1)))) s"
@@ -81,19 +81,7 @@ struct WorkoutSupportFlowView: View {
   @FocusState private var editing: Bool
   var body: some View {
     List {
-      if workout.phase == .resting, workout.rest != nil {
-        Section {
-          Text(workout.currentSupport?.kind == .warmUp ? "Warm-up" : "Warm-up Complete")
-            .font(.title2).fontWeight(.semibold)
-          Text(
-            workout.currentSupport?.kind == .warmUp
-              ? "Half rest before the next warm-up set."
-              : "Full rest before your first working set."
-          )
-          .foregroundStyle(.secondary)
-        }.listRowBackground(Color.clear)
-
-      } else if let step = workout.currentSupport {
+      if let step = workout.currentSupport {
         Section {
           VStack(alignment: .leading, spacing: 8) {
             Text(
@@ -177,14 +165,6 @@ struct WorkoutSupportFlowView: View {
         }
       }
     }
-    .modifier(RestBackdrop(active: workout.phase == .resting))
-    .safeAreaInset(edge: .bottom) {
-      if workout.phase == .resting, let rest = workout.rest {
-        RestBar(rest: rest, nextSet: workout.currentSupport?.number ?? 1) { action in
-          perform { try await store.changeRest(id: rest.id, action: action) }
-        }.disabled(busy)
-      }
-    }
     .trainingList()
     .scrollDismissesKeyboard(.interactively)
     .onAppear { repetitions = workout.currentSupport?.targetRepetitions.map(String.init) ?? "" }
@@ -192,7 +172,7 @@ struct WorkoutSupportFlowView: View {
       ToolbarItemGroup(placement: .keyboard) {
         Spacer()
         Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") { editing = false }
-          .labelStyle(.iconOnly).tint(.white)
+          .labelStyle(.iconOnly).tint(TrainingStyle.mark)
       }
     }
   }

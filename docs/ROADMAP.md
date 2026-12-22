@@ -1,5 +1,11 @@
 # Reps — jalons natifs
 
+## 22 December 2026 — training and settings 1.5.24 (146)
+
+Reworked workout preparation, equipment, reminders, logging, rest and progress.
+Local delivery only. Physical layout and interaction checks remain pending.
+[Plan and checks](exec-plans/2026-12-22-training-flow.md)
+
 ## 22 December 2026 — monochrome correction 1.5.23 (145)
 
 Weekly totals and History share the native list background. Monochrome

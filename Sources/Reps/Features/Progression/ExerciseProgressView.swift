@@ -83,9 +83,7 @@ struct ExerciseProgressView: View {
             }
           }.pickerStyle(.menu)
         }
-        Picker("Period", selection: $period) {
-          ForEach(ChartPeriod.allCases) { Text($0.label).tag($0) }
-        }.pickerStyle(.menu)
+        ChartPeriodPicker(selection: $period)
         if typeSize >= .xxxLarge {
           metricPicker.pickerStyle(.menu)
         } else {
@@ -119,12 +117,6 @@ struct ExerciseProgressView: View {
                 Text(changeDescription(from: first, to: last))
                   .font(.subheadline).foregroundStyle(.secondary)
               }
-              Text("\(workoutCount) \(workoutCount == 1 ? "workout" : "workouts") in this period")
-                .font(.caption).foregroundStyle(.secondary)
-              if points.count != workoutCount {
-                Text("\(points.count) recorded exercise entries").font(.caption).foregroundStyle(
-                  .secondary)
-              }
             }
             Text(TrendPresentation.title(displayedMetric)).font(.subheadline.weight(.medium))
               .foregroundStyle(.secondary).listRowSeparator(.hidden)
@@ -134,6 +126,12 @@ struct ExerciseProgressView: View {
             .id(projection.request)
             .overlay(alignment: .topTrailing) {
               if loading { ProgressView().accessibilityLabel("Updating chart") }
+            }
+            Text("\(workoutCount) \(workoutCount == 1 ? "workout" : "workouts") in this period")
+              .font(.caption).foregroundStyle(.secondary)
+            if points.count != workoutCount {
+              Text("\(points.count) recorded exercise entries").font(.caption).foregroundStyle(
+                .secondary)
             }
             DisclosureGroup("How it’s calculated") {
               Text(TrendPresentation.unitDescription(displayedMetric))
@@ -186,7 +184,14 @@ struct ExerciseProgressView: View {
         }
       }
       if let definition {
-        Section("Next Workout") { ExerciseWorkoutGoals(exercise: definition) }
+        Section("Next Workout") {
+          ExerciseWorkoutGoals(exercise: definition)
+          NavigationLink {
+            WeightInventoryView()
+          } label: {
+            Label("Edit Equipment", systemImage: "backpack")
+          }
+        }
       } else {
         Section {
           Text("Archived exercise. Past results remain available.").foregroundStyle(

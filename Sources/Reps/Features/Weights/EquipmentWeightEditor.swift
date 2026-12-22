@@ -39,18 +39,20 @@ struct EquipmentWeightEditor: View {
       .scrollDismissesKeyboard(.interactively)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(.iconOnly)
-            .disabled(saving)
+          Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).labelStyle(
+            .iconOnly
+          )
+          .disabled(saving)
         }
         ToolbarItem(placement: .confirmationAction) {
           Button(saving ? "Saving…" : "Save", systemImage: "checkmark") { save() }
-            .tint(.white).labelStyle(.iconOnly).disabled(saving || grams == nil)
+            .tint(TrainingStyle.mark).labelStyle(.iconOnly).disabled(saving || grams == nil)
         }
         ToolbarItemGroup(placement: .keyboard) {
           Spacer()
           Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
             focused = false
-          }.tint(.white).labelStyle(.iconOnly)
+          }.tint(TrainingStyle.mark).labelStyle(.iconOnly)
         }
       }
       .alert(

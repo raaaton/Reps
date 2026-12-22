@@ -30,97 +30,80 @@ struct SetLog: View {
   private var stacked: Bool { size >= .xxLarge }
 
   var body: some View {
-    Section {
-      if !stacked {
-        columns {
-          Text("Set")
-          Text("Previous")
-          Text("+ kg")
-          Text("Reps")
-          Color.clear.frame(height: 1)
-        }.font(.caption.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
-      }
-      ForEach(1...exercise.definition.setCount, id: \.self) { number in
-        let last = previous?.sets.first { $0.number == number }
-        let done = number < current ? exercise.sets[number - 1] : nil
-        Group {
-          if stacked {
-            VStack(alignment: .leading, spacing: 6) {
-              Text("Set \(number)").font(.headline)
-              if let last {
-                Text("Previous · \(WorkoutLabels.performance(last))").foregroundStyle(.secondary)
-              }
-              if let done {
-                Button("Edit · \(WorkoutLabels.performance(done))") { correct(done) }
-              } else if number == current && ready {
-                Button(action: openLoadPicker) {
-                  LabeledContent(
-                    "Added Weight",
-                    value: load.grams == 0 ? "Bodyweight" : "\(WorkoutLabels.weight(load.grams)) kg"
-                  )
-                }.buttonStyle(.borderless)
-                LabeledContent("Reps") { field }
-                confirm
-              } else {
-                Text("Target · \(target(number)) reps")
+    Group {
+      if ready && current <= exercise.definition.setCount {
+        Section {
+          VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+              Text("Set \(current) of \(exercise.definition.setCount)").font(.headline)
+              Spacer()
+              if let last = previous?.sets.first(where: { $0.number == current }) {
+                Text("Last · \(WorkoutLabels.performance(last))")
+                  .font(.subheadline).foregroundStyle(.secondary)
               }
             }
-          } else if let done {
+            let layout =
+              stacked
+              ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+              : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+            layout {
+              VStack(alignment: .leading, spacing: 6) {
+                Text("Added kg").trainingHeader()
+                Button(action: openLoadPicker) {
+                  HStack(spacing: 5) {
+                    Text(WorkoutLabels.weight(load.grams)).font(.title2.bold()).minimumScaleFactor(
+                      0.65)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                  }
+                  .frame(maxWidth: .infinity, minHeight: 54)
+                  .background(.quaternary, in: .rect(cornerRadius: 14))
+                }.buttonStyle(.plain)
+                  .accessibilityLabel("Added weight").accessibilityValue(
+                    "\(WorkoutLabels.weight(load.grams)) kilograms")
+              }
+              VStack(alignment: .leading, spacing: 6) {
+                Text("Reps").trainingHeader()
+                field
+              }
+              confirm
+            }.monospacedDigit()
+            if !available {
+              Text("Load unavailable. Choose the added weight you used.")
+            } else if (reps ?? 0) < 1 {
+              Text("Enter at least one repetition.")
+            } else if load.grams > 0 {
+              Text(load.packingList).font(.footnote).foregroundStyle(.secondary)
+            } else {
+              Text("Bodyweight").font(.footnote).foregroundStyle(.secondary)
+            }
+          }.padding(.vertical, 8)
+        }.listRowBackground(TrainingStyle.surface)
+      }
+      if !exercise.sets.isEmpty || current < exercise.definition.setCount || referenceError != nil {
+        Section {
+          if let referenceError { Text(referenceError).foregroundStyle(.secondary) }
+          ForEach(exercise.sets) { done in
             Button {
               correct(done)
             } label: {
-              columns {
-                Text("\(number)")
-                reference(last)
-                Text(weight(done))
-                Text(done.repetitions.map(String.init) ?? "–")
-                Image(systemName: "checkmark.square.fill").font(.title3).foregroundStyle(.primary)
-              }.foregroundStyle(.primary).frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-              .accessibilityLabel("Edit set \(number), \(WorkoutLabels.performance(done))")
-              .accessibilityValue(last.map { "Previous, \(WorkoutLabels.performance($0))" } ?? "")
-          } else if number == current && ready {
-            columns {
-              Text("\(number)").font(.subheadline.bold()).foregroundStyle(TrainingStyle.paper)
-                .frame(width: 26, height: 26).background(TrainingStyle.mark, in: .circle)
-              reference(last)
-              Button(action: openLoadPicker) {
-                Text(WorkoutLabels.weight(load.grams)).fontWeight(.bold).foregroundStyle(.primary)
-                  .frame(maxWidth: .infinity, minHeight: 44)
-                  .background(.quaternary, in: .rect(cornerRadius: 10))
-              }.buttonStyle(.borderless)
-                .accessibilityLabel("Added weight").accessibilityValue(
-                  "\(WorkoutLabels.weight(load.grams)) kilograms")
-              field
-              confirm
-            }
-          } else {
-            columns {
-              Text("\(number)")
-              reference(last)
-              Text(WorkoutLabels.weight(load.grams))
-              Text(target(number))
-              Image(systemName: "square").font(.title3).accessibilityHidden(true)
-            }.foregroundStyle(.secondary).frame(minHeight: 36)
-              .accessibilityElement(children: .combine).accessibilityHint("Planned set")
+              setLine(number: done.number, value: WorkoutLabels.performance(done), recorded: true)
+            }.buttonStyle(.plain).accessibilityHint("Edit this recorded set")
           }
-        }.monospacedDigit().listRowSeparator(.hidden)
-      }
-    } footer: {
-      if ready && (reps ?? 0) < 1 {
-        Text("Enter at least one repetition.")
-      } else if ready && !available {
-        Text("Load unavailable. Choose the added weight you used.")
-      } else if let referenceError {
-        Text(referenceError)
-      } else if ready {
-        Text(
-          exercise.definition.barEnabled == true
-            ? "Added weight includes the bar." : "0 kg means bodyweight.")
-      } else if let code = previous?.feelingTenths {
-        HStack {
-          Text("Previous")
-          RecordedEffortRow(code: code, tracking: exercise.definition.tracking)
+          if current < exercise.definition.setCount {
+            ForEach((current + 1)...exercise.definition.setCount, id: \.self) { number in
+              setLine(number: number, value: "\(target(number)) reps", recorded: false)
+                .foregroundStyle(.secondary)
+            }
+          }
+        } header: {
+          Text("Sets")
+        } footer: {
+          if !ready, let code = previous?.feelingTenths {
+            HStack {
+              Text("Previous")
+              RecordedEffortRow(code: code, tracking: exercise.definition.tracking)
+            }
+          }
         }
       }
     }
@@ -149,17 +132,29 @@ struct SetLog: View {
     chooseLoad(load) { selected = $0 }
   }
 
-  private func columns<A: View, B: View, C: View, D: View, E: View>(
-    @ViewBuilder _ content: () -> TupleView<(A, B, C, D, E)>
-  ) -> some View {
-    let (a, b, c, d, e) = content().value
-    return HStack(spacing: 5) {
-      a.frame(width: 26)
-      b.frame(maxWidth: .infinity)
-      c.frame(maxWidth: .infinity)
-      d.frame(maxWidth: .infinity)
-      e.frame(width: 44)
-    }.font(.subheadline).multilineTextAlignment(.center)
+  private func setLine(number: Int, value: String, recorded: Bool) -> some View {
+    let layout =
+      stacked
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 12))
+    return HStack(spacing: 12) {
+      Image(systemName: recorded ? "checkmark.circle.fill" : "circle")
+        .accessibilityLabel(recorded ? "Recorded" : "Planned")
+      layout {
+        Text("Set \(number)").font(.subheadline)
+        if let last = previous?.sets.first(where: { $0.number == number }) {
+          Text("Last · \(WorkoutLabels.performance(last))").font(.caption).foregroundStyle(
+            .secondary)
+        }
+        Text(value).font(.subheadline.weight(.semibold))
+          .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
+      }
+      if recorded {
+        Image(systemName: "pencil").foregroundStyle(.secondary).accessibilityHidden(true)
+      }
+    }
+    .monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
   }
 
   private func target(_ number: Int) -> String {
@@ -168,17 +163,12 @@ struct SetLog: View {
     }
     return exercise.definition.minimumReps.map(String.init) ?? "–"
   }
-  private func weight(_ set: WorkoutSet) -> String { WorkoutLabels.weight(set.weightGrams) }
-  private func reference(_ set: WorkoutSet?) -> some View {
-    Text(set.map { "\(weight($0)) × \($0.repetitions.map(String.init) ?? "–")" } ?? "–")
-      .font(.caption).foregroundStyle(.secondary)
-      .accessibilityLabel(
-        set.map { "Previous, \(WorkoutLabels.performance($0))" } ?? "No previous result")
-  }
   private var field: some View {
-    TextField(target(current), text: $input).multilineTextAlignment(.center)
-      .font(.headline).keyboardType(.numberPad).focused($focused, equals: .repetitions)
-      .frame(minHeight: 44).background(.quaternary, in: .rect(cornerRadius: 10))
+    TextField(
+      "Reps", text: $input, prompt: Text(target(current)).foregroundColor(TrainingStyle.mark)
+    ).multilineTextAlignment(.center)
+      .font(.title2.bold()).keyboardType(.numberPad).focused($focused, equals: .repetitions)
+      .frame(minHeight: 54).background(.quaternary, in: .rect(cornerRadius: 14))
       .accessibilityLabel("Set \(current) repetitions").accessibilityHint(
         "Target \(target(current))")
   }
@@ -203,11 +193,11 @@ struct SetLog: View {
         if saving {
           ProgressView()
         } else {
-          Image(systemName: "checkmark").font(.headline.bold()).frame(width: 36, height: 36)
+          Image(systemName: "checkmark").font(.title2.bold()).frame(width: 54, height: 54)
             .foregroundStyle(TrainingStyle.paper).background(
               TrainingStyle.mark, in: .rect(cornerRadius: 12))
         }
-      }.frame(width: 44, height: 44).contentShape(Rectangle())
+      }.frame(width: 54, height: 54).contentShape(Rectangle())
     }.buttonStyle(.plain).disabled(!available || (reps ?? 0) < 1 || saving)
       .accessibilityLabel(
         "Log set \(current), \(reps ?? 0) repetitions, \(WorkoutLabels.weight(load.grams)) kilograms added"

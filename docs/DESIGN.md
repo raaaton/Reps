@@ -1,5 +1,24 @@
 # Reps — design et interactions
 
+## 22 December 2026 — training and settings, build 146
+
+This replaces the decorative program numbers and the dimmed workout during
+rest. The four native tabs remain. Use native switch tracks with a separate
+adaptive gray tint so the white thumb stays visible. Keep This Week and
+History together on the same native surface.
+
+- Settings groups workout defaults, equipment and goals, schedule, and private
+  data. Show saved values on the rows. A switch updates a shared preference
+  immediately. A workout reminder time in Program belongs to the workout draft.
+- Show a planned goal and the session-only weight together. Keep the two
+  actions separate. Name the affected goals when equipment becomes unavailable.
+  The shared bar weight and per-exercise switches serve different purposes.
+- Today previews the selected day. Only today starts a workout. Show the
+  active set before its ledger. During rest, group timer controls above the next
+  target and the last result. Preserve the rest deadline during correction.
+- Progress separates the weekly overview from exercise trends and reordering.
+  Keep body-weight and vault reminder destinations independent of this choice.
+
 ## 22 December 2026 — monochrome correction, build 145
 
 This supersedes the earlier blue symbol treatment and the separate weekly

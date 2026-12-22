@@ -180,6 +180,12 @@ extension VariantWorkoutTests {
     XCTAssertEqual(rows.map(\.exercise.id), [exercise.id, exercise.id])
     XCTAssertEqual(rows.map(\.exercise.variantID), [exercise.variantID, progression.id])
     XCTAssertEqual(rows.map(\.exercise.setCount), [1, 2])
+    let backpack = AvailableLoad(grams: 3000, components: [WeightInventory.bag])
+    let choices = [secondID: backpack]
+    XCTAssertEqual(rows[1].preparedLoad(in: snapshot, overrides: choices), backpack)
+    XCTAssertEqual(
+      rows[0].preparedLoad(in: snapshot, overrides: choices),
+      rows[0].preparedLoad(in: snapshot, overrides: [:]))
 
     let variantGoal = ExerciseGoal(
       definition: rows[1].exercise, load: .bodyweight, repetitions: [4, 5])

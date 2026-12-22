@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PlanningView: View {
   @EnvironmentObject private var store: TrainingStore
+  @Environment(\.dynamicTypeSize) private var size
   @State private var editing: TrainingSchedule?
   @State private var deleting: TrainingSchedule?
   @State private var busy = false
@@ -11,29 +12,15 @@ struct PlanningView: View {
   var body: some View {
     TrainingContent { snapshot in
       List {
+        if size.isAccessibilitySize {
+          ProgramLibrary().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
         Section("Weekly Schedule") {
-          ForEach(Array(snapshot.schedules.enumerated()), id: \.element.id) { index, schedule in
+          ForEach(snapshot.schedules.sorted { $0.weekday < $1.weekday }) { schedule in
             Button {
               editing = schedule
             } label: {
-              let exercises = snapshot.exercises(for: schedule)
-              HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                  Text(TrainingLabels.weekday(schedule.weekday)).trainingHeader()
-                  Text(schedule.name).font(TrainingStyle.heading)
-                  Text(
-                    "\(exercises.count) exercises · \(exercises.reduce(0){ $0 + $1.setCount }) sets"
-                  )
-                  .font(.subheadline).foregroundStyle(.secondary)
-                  if !schedule.isEnabled {
-                    Text("Disabled").font(.subheadline.weight(.semibold))
-                  }
-                }
-                Spacer(minLength: 0)
-                TrainingNumber(value: String(format: "%02d", index + 1))
-                  .foregroundStyle(.tertiary).accessibilityHidden(true)
-              }
-              .padding(.vertical, 8).contentShape(Rectangle())
+              ProgramWorkoutRow(schedule: schedule, exercises: snapshot.exercises(for: schedule))
             }
             .buttonStyle(.plain)
             .listRowBackground(TrainingStyle.surface)
@@ -54,21 +41,11 @@ struct PlanningView: View {
               description: Text("Add a workout with the + button."))
           }
         }
-        Section("Library") {
-          NavigationLink {
-            ExercisesView()
-          } label: {
-            Label("Exercises", systemImage: "figure.strengthtraining.traditional")
-          }
-          SkillsNavigationRow()
-          NavigationLink {
-            WeightInventoryView()
-          } label: {
-            Label("Added Weight", systemImage: "backpack")
-          }
-        }
       }
       .trainingList()
+      .safeAreaInset(edge: .top, spacing: 0) {
+        if !size.isAccessibilitySize { ProgramLibrary() }
+      }
       .disabled(busy)
       .sheet(item: $editing) { schedule in
         NavigationStack {
@@ -116,7 +93,7 @@ struct PlanningView: View {
         Text(error ?? "")
       }
     }
-    .navigationTitle("Program")
+    .navigationTitle("Program").navigationBarTitleDisplayMode(.inline)
   }
 
   private func delete(_ schedule: TrainingSchedule) {
@@ -135,21 +112,23 @@ struct ScheduleEditor: View {
   @EnvironmentObject private var store: TrainingStore
   @State private var draft: TrainingSchedule
   @State private var selecting = false
+  @State private var newExercise: TrainingExercise?
+  @State private var query = ""
   @State private var saving = false
   @State private var error: String?
   @State private var editMode: EditMode = .inactive
-  @State private var reminderRequested: Bool
-  @State private var choosingTime = false
   @State private var skillDraft: SkillAssignment?
   @State private var newSkillBlock = false
-  @State private var chosenTime = Date()
-  let snapshot: TrainingSnapshot
+  private let initialSnapshot: TrainingSnapshot
+  private var snapshot: TrainingSnapshot {
+    if case .ready(let current) = store.phase { return current }
+    return initialSnapshot
+  }
   let isNew: Bool
 
   init(schedule: TrainingSchedule, snapshot: TrainingSnapshot, isNew: Bool = false) {
     _draft = State(initialValue: schedule)
-    _reminderRequested = State(initialValue: schedule.reminderMinutes != nil)
-    self.snapshot = snapshot
+    self.initialSnapshot = snapshot
     self.isNew = isNew
   }
 
@@ -226,24 +205,20 @@ struct ScheduleEditor: View {
         skillDraft = assignment
       }
       Section {
-        Toggle("Add a Reminder", isOn: $reminderRequested)
-        if reminderRequested, let minutes = draft.reminderMinutes {
-          DatePicker(
-            "Time",
-            selection: Binding(
-              get: { TrainingLabels.time(minutes) },
-              set: {
-                let components = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                draft.reminderMinutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
-              }
-            ), displayedComponents: .hourAndMinute)
-        } else if reminderRequested {
-          Button("Choose a Time", systemImage: "clock") { choosingTime = true }
+        WorkoutReminderTime(name: "Reminder", minutes: draft.reminderMinutes) {
+          draft.reminderMinutes = $0
         }
+        if draft.reminderMinutes != nil {
+          WorkoutReminderSwitch(saving: $saving, inEditor: true)
+        }
+      } header: {
+        Text("Notifications")
       } footer: {
-        Text(
-          "Enable workout reminders in Settings → Notifications. Starting a workout removes its reminder for that day."
-        )
+        if draft.reminderMinutes != nil {
+          Text(
+            "The switch applies immediately to all workouts with a reminder. Save this workout to keep its time."
+          )
+        }
       }
     }
     .environment(\.editMode, $editMode)
@@ -252,7 +227,7 @@ struct ScheduleEditor: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(.white).labelStyle(
+        Button("Cancel", systemImage: "xmark") { dismiss() }.tint(TrainingStyle.mark).labelStyle(
           .iconOnly
         ).disabled(saving)
       }
@@ -276,15 +251,23 @@ struct ScheduleEditor: View {
         }
       }.environment(\.editMode, .constant(.inactive))
     }
-    .sheet(isPresented: $selecting) {
+    .sheet(isPresented: $selecting, onDismiss: { query = "" }) {
       NavigationStack {
         List {
-          if !snapshot.exercises.contains(where: { $0.isEnabled }) {
-            ContentUnavailableView(
-              "No Active Exercises", systemImage: "figure.strengthtraining.traditional",
-              description: Text("Add or enable an exercise in Program → Exercises."))
+          Section {
+            Button("Create Exercise", systemImage: "plus") {
+              var exercise = TrainingExercise.newExercise()
+              exercise.name = query.trimmingCharacters(in: .whitespacesAndNewlines)
+              newExercise = exercise
+            }
+          } footer: {
+            Text("New exercises are saved to your library even if you cancel this workout.")
           }
-          ForEach(snapshot.exercises.filter(\.isEnabled)) { exercise in
+          ForEach(
+            snapshot.exercises.filter {
+              $0.isEnabled && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
+            }
+          ) { exercise in
             let count = draft.exerciseIDs.count { draft.exerciseID(for: $0) == exercise.id }
             Button {
               draft.addExercise(exercise.id)
@@ -298,6 +281,15 @@ struct ScheduleEditor: View {
             .accessibilityHint("Adds a row for this exercise to the workout")
           }
         }
+        .searchable(text: $query, prompt: "Find an exercise")
+        .sheet(item: $newExercise) { exercise in
+          NavigationStack {
+            ExerciseEditor(exercise: exercise, isNew: true) { saved in
+              if saved.isEnabled { draft.addExercise(saved.id) }
+              query = ""
+            }
+          }
+        }
         .navigationTitle("Add Exercises")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -308,31 +300,6 @@ struct ScheduleEditor: View {
           }
         }
       }
-    }
-    .sheet(isPresented: $choosingTime) {
-      NavigationStack {
-        DatePicker("Reminder Time", selection: $chosenTime, displayedComponents: .hourAndMinute)
-          .datePickerStyle(.wheel)
-          .padding()
-          .navigationTitle("Reminder Time")
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button("Cancel", systemImage: "xmark") { choosingTime = false }.foregroundStyle(
-                .white
-              ).labelStyle(.iconOnly)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-              Button("Choose") {
-                let components = Calendar.current.dateComponents(
-                  [.hour, .minute], from: chosenTime)
-                draft.reminderMinutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
-                choosingTime = false
-              }
-            }
-          }
-      }
-      .presentationDetents([.medium, .large])
     }
     .alert(
       "Unable to Save",
@@ -347,12 +314,7 @@ struct ScheduleEditor: View {
   }
 
   private func save() {
-    guard !reminderRequested || draft.reminderMinutes != nil else {
-      error = "Choose a time for this reminder, or turn it off."
-      return
-    }
-    var schedule = draft
-    if !reminderRequested { schedule.reminderMinutes = nil }
+    let schedule = draft
     saving = true
     Task {
       defer { saving = false }

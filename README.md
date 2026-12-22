@@ -1,3 +1,11 @@
+## Training and settings — 1.5.24 (146)
+
+Adjust rest before starting, review the equipment behind a goal and change a
+single session’s load from preparation. Program and Notifications share workout
+reminders. Body Weight and Notifications share the weekly weigh-in editor.
+The rest screen shows the next set and lets you correct the last one.
+[Scope and verification](docs/exec-plans/2026-12-22-training-flow.md)
+
 ## Monochrome controls — 1.5.23 (145)
 
 Training controls, menus and Skills follow the system light or dark appearance.

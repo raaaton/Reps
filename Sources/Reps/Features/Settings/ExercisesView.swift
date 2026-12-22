@@ -1,6 +1,14 @@
 import RepsCore
 import SwiftUI
 
+extension TrainingExercise {
+  static func newExercise() -> TrainingExercise {
+    TrainingExercise(
+      id: UUID().uuidString, name: "", tracking: .repetitions,
+      setCount: 4, minimumReps: 8, maximumReps: 12, durationSeconds: nil, isEnabled: true)
+  }
+}
+
 struct ExercisesView: View {
   @EnvironmentObject private var store: TrainingStore
   @State private var editing: TrainingExercise?
@@ -20,7 +28,9 @@ struct ExercisesView: View {
             } label: {
               TrainingListRow(
                 title: exercise.name,
-                subtitle: exercise.isEnabled ? TrainingLabels.metric(exercise) : "Disabled")
+                subtitle: exercise.isEnabled
+                  ? TrainingLabels.metric(exercise) + (exercise.barEnabled == true ? " · Bar" : "")
+                  : "Disabled")
             }
             .buttonStyle(.plain)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -44,7 +54,7 @@ struct ExercisesView: View {
           }
         } footer: {
           Text(
-            "Set the number of sets in each workout. After adding an exercise, select it in Workouts."
+            "Set counts and progressions are chosen per workout in Program."
           )
         }
       }
@@ -59,9 +69,7 @@ struct ExercisesView: View {
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Add Exercise", systemImage: "plus") {
-            editing = TrainingExercise(
-              id: UUID().uuidString, name: "", tracking: .repetitions,
-              setCount: 4, minimumReps: 8, maximumReps: 12, durationSeconds: nil, isEnabled: true)
+            editing = .newExercise()
           }.tint(TrainingStyle.mark)
             .disabled(busy)
         }
@@ -129,11 +137,14 @@ struct ExerciseEditor: View {
   @State private var duration: String
   @State private var bodyWeightPercentage: String
   @State private var newBarWeight = ""
+  @State private var editingBar = false
   @State private var saving = false
   @State private var error: String?
   let isNew: Bool
+  let onSaved: ((TrainingExercise) -> Void)?
 
-  init(exercise: TrainingExercise, isNew: Bool) {
+  init(exercise: TrainingExercise, isNew: Bool, onSaved: ((TrainingExercise) -> Void)? = nil) {
+    self.onSaved = onSaved
     _draft = State(initialValue: exercise)
     _minimum = State(initialValue: String(exercise.minimumReps ?? 8))
     _maximum = State(initialValue: String(exercise.maximumReps ?? 12))
@@ -167,7 +178,17 @@ struct ExerciseEditor: View {
             get: { draft.barEnabled == true }, set: { draft.barEnabled = $0 ? true : nil }))
         if draft.barEnabled == true {
           if let grams = barWeight {
-            LabeledContent("Bar Weight", value: "\(WorkoutLabels.weight(grams)) kg")
+            Button {
+              editingBar = true
+            } label: {
+              LabeledContent("Shared Bar Weight", value: "\(WorkoutLabels.weight(grams)) kg")
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .sheet(isPresented: $editingBar) {
+              EquipmentWeightEditor(title: "Shared Bar", grams: grams) {
+                try await store.saveBarWeight(grams: $0)
+              }
+            }
           } else {
             LabeledContent("Bar Weight (kg)") {
               TextField("Required", text: $newBarWeight)
@@ -179,7 +200,7 @@ struct ExerciseEditor: View {
       } footer: {
         if draft.barEnabled == true {
           Text(
-            "The bar's weight is included in this exercise. Edit the shared weight in Added Weight."
+            "The bar is included in each load. Saving its weight updates all exercises using it immediately."
           )
         }
       }
@@ -297,6 +318,7 @@ struct ExerciseEditor: View {
         defer { saving = false }
         do {
           try await store.saveExercise(validated, newBarWeight: grams)
+          onSaved?(validated)
           dismiss()
         } catch { self.error = error.localizedDescription }
       }
