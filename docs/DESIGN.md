@@ -1,5 +1,11 @@
 # Reps — design et interactions
 
+## 22 December 2026 — monochrome icon, build 147
+
+White front plates, silver outer plates and a darker handle keep the three
+layers distinct. The default and dark backgrounds use neutral grays.
+The original angle, framing, overlap and native lighting are unchanged.
+
 ## 22 December 2026 — training and settings, build 146
 
 This replaces the decorative program numbers and the dimmed workout during

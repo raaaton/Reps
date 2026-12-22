@@ -9,9 +9,9 @@
     <key>CFBundleLocalizations</key>
     <array><string>en</string></array>
     <key>CFBundleShortVersionString</key>
-    <string>1.5.24</string>
+    <string>1.5.25</string>
     <key>CFBundleVersion</key>
-    <string>146</string>
+    <string>147</string>
     <key>CFBundleIcons</key>
     <dict><key>CFBundlePrimaryIcon</key><dict>
         <key>CFBundleIconFiles</key><array><string>RepsIcon60x60</string></array>

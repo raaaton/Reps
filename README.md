@@ -1,3 +1,7 @@
+## Monochrome icon — 1.5.25 (147)
+
+The [app icon](docs/images/app-icon.png) now matches the monochrome training screens.
+
 ## Training and settings — 1.5.24 (146)
 
 Adjust rest before starting, review the equipment behind a goal and change a

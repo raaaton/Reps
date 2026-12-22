@@ -2,6 +2,6 @@
 
 Silhouette: [Phosphor Icons — barbell-fill](https://github.com/phosphor-icons/core/blob/main/assets/fill/barbell-fill.svg), MIT, copyright 2023 Phosphor Icons. Original SVG and complete license retained beside this file.
 
-Reps adapts the filled path into two layers (body and outer weights), rotates it −32°, and supplies Icy Cyan/silver gradients. Icon Composer material, lighting and background settings derive from the user-owned Kavi reference tested on iPhone. Sources live in ../RepsIcon.icon; build with scripts/build-app-icon.py using the already-installed Linux actool. No runtime dependency or SF Symbol used.
+Reps 1.5.25 uses a white and silver barbell over charcoal. Both background fills use neutral gray. Icon Composer material and lighting settings derive from the user-owned Kavi reference. Compile [the vector layers](../RepsIcon.icon) with `python3 scripts/build-app-icon.py` using the existing Linux actool.
 
-0.11.12: geometry redrawn as three overlapping groups: front cyan plates, rear silver plates, and a full-length handle underneath. Plate overlap is 16 SVG units at each end. A fine pale stroke defines each edge; native material provides shadows/specular/translucency. No baked blur or pre-masked outer icon border.
+The three groups retain the −32° rotation, 1.3275 scale and 16-unit overlap between the plates at each end. The handle sits underneath both pairs. iOS supplies the mask and lighting.

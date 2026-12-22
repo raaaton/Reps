@@ -1,5 +1,12 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 22 December 2026 — Reps 1.5.25 (147)
+
+Debug, Release, strict lint, 499 XCTest cases, 10 Swift Testing cases and
+15 metadata checks passed. One test requiring a personal device copy skipped.
+The unsigned IPA contains the updated catalog and fallback. USB readback
+matched the local IPA. Home Screen review remains pending.
+
 ## 22 December 2026 — Reps 1.5.24 (146)
 
 The Debug build and local release script passed. Strict Swift lint passed.
