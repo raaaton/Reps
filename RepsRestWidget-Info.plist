@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key><string>Reps</string>
-    <key>CFBundleShortVersionString</key><string>1.5.22</string>
-    <key>CFBundleVersion</key><string>144</string>
+    <key>CFBundleShortVersionString</key><string>1.5.23</string>
+    <key>CFBundleVersion</key><string>145</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>NSExtension</key>
     <dict>

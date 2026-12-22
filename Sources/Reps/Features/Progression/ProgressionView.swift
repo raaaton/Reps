@@ -217,7 +217,7 @@ private struct WeeklySummary: View {
       } else {
         value("\(days.filter{$0.state == .completed}.count)", "Active days")
       }
-    }.trainingSpotlight()
+    }.padding(.vertical, 8)
   }
   private func value(_ text: String, _ label: String) -> some View {
     VStack(alignment: .leading, spacing: 3) {

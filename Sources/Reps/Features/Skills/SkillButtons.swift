@@ -1,5 +1,4 @@
 import RepsCore
-import SportLiveSupport
 import SwiftUI
 import UIKit
 
@@ -11,12 +10,12 @@ struct SkillPrimaryButton: View {
   var body: some View {
     Button(action: action) {
       Label {
-        Text(title).foregroundStyle(.black)
+        Text(title).foregroundStyle(TrainingStyle.paper)
       } icon: {
-        Image(systemName: systemImage).foregroundStyle(.black)
+        Image(systemName: systemImage).foregroundStyle(TrainingStyle.paper)
       }.frame(maxWidth: .infinity).padding(.vertical, 6)
     }
-    .buttonStyle(.borderedProminent).tint(Color.accentColor)
+    .buttonStyle(.borderedProminent).tint(TrainingStyle.mark)
     .labelStyle(.titleAndIcon)
   }
 }
@@ -26,15 +25,16 @@ struct SkillToolbarButton: View {
   let action: () -> Void
   var body: some View {
     if cancel {
-      button.buttonStyle(.automatic).tint(.white)
+      button.buttonStyle(.automatic).tint(TrainingStyle.mark)
     } else {
-      button.buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(Color.accentColor)
+      button.buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(TrainingStyle.mark)
     }
   }
   private var button: some View {
     Button(action: action) {
       Image(systemName: cancel ? "xmark" : "checkmark")
-        .foregroundStyle(cancel ? .white : .black).accessibilityLabel(title)
+        .foregroundStyle(cancel ? TrainingStyle.mark : TrainingStyle.paper).accessibilityLabel(
+          title)
     }
   }
 }
@@ -43,8 +43,9 @@ struct SkillBackButton: View {
   let action: () -> Void
   var body: some View {
     Button(action: action) {
-      Image(systemName: "chevron.left").foregroundStyle(.white).accessibilityLabel("Back")
-    }.buttonStyle(.automatic).tint(.white)
+      Image(systemName: "chevron.left").foregroundStyle(TrainingStyle.mark).accessibilityLabel(
+        "Back")
+    }.buttonStyle(.automatic).tint(TrainingStyle.mark)
   }
 }
 
@@ -84,8 +85,8 @@ struct SkillToolbarMenu<Content: View>: View {
   @ViewBuilder var content: () -> Content
   var body: some View {
     Menu(content: content) {
-      Image(systemName: systemImage).foregroundStyle(.white).accessibilityLabel(title)
-    }.buttonStyle(.automatic).tint(.white)
+      Image(systemName: systemImage).foregroundStyle(TrainingStyle.mark).accessibilityLabel(title)
+    }.buttonStyle(.automatic).tint(TrainingStyle.mark)
   }
 }
 
@@ -111,7 +112,6 @@ struct SkillSecondaryButton: View {
 // UIKit menu items do not reliably retain a SwiftUI LabelStyle's template tint.
 // Supply original symbol ink, as the destructive menu labels already do.
 struct SkillMenuButton: View {
-  @Environment(\.repsAccent) private var choice
   let title: String
   let systemImage: String
   let action: () -> Void
@@ -123,7 +123,7 @@ struct SkillMenuButton: View {
       } icon: {
         Image(
           uiImage: (UIImage(systemName: systemImage) ?? UIImage()).withTintColor(
-            UIColor(RepsAccentColors(choice).tint), renderingMode: .alwaysOriginal)
+            .label, renderingMode: .alwaysOriginal)
         ).renderingMode(.original)
       }
       .labelStyle(.titleAndIcon)

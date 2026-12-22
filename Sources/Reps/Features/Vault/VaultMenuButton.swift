@@ -1,10 +1,8 @@
 import RepsCore
-import SportLiveSupport
 import SwiftUI
 import UIKit
 
 struct VaultMenuButton: View {
-  @Environment(\.repsAccent) private var accent
   let title: String
   let systemImage: String
   let action: () -> Void
@@ -15,7 +13,7 @@ struct VaultMenuButton: View {
       } icon: {
         Image(
           uiImage: (UIImage(systemName: systemImage) ?? UIImage()).withTintColor(
-            UIColor(RepsAccentColors(accent).tint), renderingMode: .alwaysOriginal)
+            .label, renderingMode: .alwaysOriginal)
         )
         .renderingMode(.original)
       }.labelStyle(.titleAndIcon)

@@ -1,3 +1,8 @@
+## Monochrome controls — 1.5.23 (145)
+
+Training controls, menus and Skills follow the system light or dark appearance.
+In Progress, the weekly totals and History now share one continuous section.
+
 ## Training screen refresh — 1.5.22 (144)
 
 Today highlights the scheduled workout. Program numbers the weekly sessions.

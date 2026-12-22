@@ -1,9 +1,7 @@
 import RepsCore
-import SportLiveSupport
 import SwiftUI
 
 struct WorkoutSetProgress: View {
-  @Environment(\.repsAccent) private var accentChoice
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let exercise: WorkoutExercise
 
@@ -20,7 +18,7 @@ struct WorkoutSetProgress: View {
               Image(systemName: index < completed ? "checkmark.circle.fill" : "circle.fill")
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .foregroundStyle(
-                  index < completed ? RepsAccentColors(accentChoice).tint : Color.secondary)
+                  index < completed ? TrainingStyle.mark : Color.secondary)
             }
           }
           .font(.title3).fixedSize()

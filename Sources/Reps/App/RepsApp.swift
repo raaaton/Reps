@@ -50,8 +50,7 @@ struct RepsApp: App {
   var body: some Scene {
     WindowGroup {
       rootView
-        .tint(RepsAccentColors(.icyCyan).tint)
-        .environment(\.repsAccent, .icyCyan)
+        .tint(TrainingStyle.mark)
         .environmentObject(store)
         .environmentObject(vault)
         .onReceive(

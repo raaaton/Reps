@@ -20,8 +20,17 @@ class SkillStyleTests(unittest.TestCase):
             self.assertNotRegex(path.read_text(), r'\.buttonStyle\(\.(?:glassProminent|borderedProminent)\)', path.name)
         controls = (SKILLS / 'SkillButtons.swift').read_text()
         self.assertIn('role: .destructive', controls)
-        self.assertIn('Text(title).foregroundStyle(.black)', controls)
-        self.assertIn('Image(systemName: systemImage).foregroundStyle(.black)', controls)
+        self.assertIn('Text(title).foregroundStyle(TrainingStyle.paper)', controls)
+        self.assertIn('Image(systemName: systemImage).foregroundStyle(TrainingStyle.paper)', controls)
+
+    def test_adaptive_accent_and_native_weekly_section(self):
+        app = ROOT / 'Sources/Reps'
+        self.assertIn('.tint(TrainingStyle.mark)', (app / 'App/RepsApp.swift').read_text())
+        for path in app.rglob('*.swift'):
+            self.assertNotRegex(path.read_text(), r'Color\.accentColor|RepsAccentColors\(|\.icyCyan\b', path.name)
+        summary = (app / 'Features/Progression/ProgressionView.swift').read_text().split('private struct WeeklySummary: View')[1]
+        self.assertNotIn('.trainingSpotlight()', summary)
+        self.assertNotIn('.listRowBackground(', summary)
 
     def test_block_sheet_is_owned_by_workout_editor(self):
         section = (SKILLS / 'SkillBlockEditor.swift').read_text().split('struct ScheduleSkillSection: View')[1]

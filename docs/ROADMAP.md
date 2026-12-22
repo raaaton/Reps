@@ -1,5 +1,11 @@
 # Reps — jalons natifs
 
+## 22 December 2026 — monochrome correction 1.5.23 (145)
+
+Weekly totals and History share the native list background. Monochrome
+controls extend to Skills, menus and the rest activity. Device review pending.
+[Verification](exec-plans/2026-12-22-monochrome.md)
+
 ## 22 December 2026 — visual refresh 1.5.22 (144)
 
 Training, planning, history and progress views restyled. Device review pending.

@@ -40,25 +40,19 @@ struct RepsRestWidget: Widget {
           .padding(.horizontal, 8).padding(.bottom, 8)
         }
       } compactLeading: {
-        Image(systemName: restIcon(context)).foregroundStyle(accentColors(context).tint)
+        Image(systemName: restIcon(context)).foregroundStyle(.white)
           .accessibilityLabel(restTitle(context))
       } compactTrailing: {
         RestActivityTimer(state: context.state, completed: completed(context))
           .font(.caption.weight(.semibold))
       } minimal: {
-        Image(systemName: restIcon(context)).foregroundStyle(accentColors(context).tint)
+        Image(systemName: restIcon(context)).foregroundStyle(.white)
           .accessibilityLabel(restTitle(context))
       }
       .widgetURL(workoutURL(context.attributes.workoutID))
-      .keylineTint(accentColors(context).tint)
+      .keylineTint(.white)
     }
   }
-}
-
-private func accentColors(_ context: ActivityViewContext<RestActivityAttributes>)
-  -> RepsAccentColors
-{
-  RepsAccentColors(.icyCyan)
 }
 
 private func completed(_ context: ActivityViewContext<RestActivityAttributes>) -> Bool {
@@ -159,10 +153,10 @@ private struct RestActivityButton: View {
         if paused {
           Image(systemName: "play.fill")
         } else {
-          Image(systemName: "pause.fill").foregroundStyle(.white)
+          Image(systemName: "pause.fill")
         }
       }
     }
-    .buttonStyle(.bordered).tint(accentColors(context).tint)
+    .buttonStyle(.bordered).tint(.primary)
   }
 }

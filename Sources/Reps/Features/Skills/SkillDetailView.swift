@@ -408,12 +408,12 @@ private struct SkillRoadmapRow: View {
           Text("\(number)").monospacedDigit()
         }
       }
-      .font(.headline).foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
+      .font(.headline).foregroundStyle(isCurrent ? TrainingStyle.mark : Color.secondary)
       .frame(minWidth: 24).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
         Text(step.name).foregroundStyle(.primary)
         if isCurrent {
-          Text("Current").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+          Text("Current").font(.caption.weight(.semibold)).foregroundStyle(TrainingStyle.mark)
         }
         if achievement != .unrecorded {
           Text(achievement.name).font(.subheadline).foregroundStyle(.secondary)

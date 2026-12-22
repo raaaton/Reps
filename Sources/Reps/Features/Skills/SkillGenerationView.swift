@@ -113,14 +113,14 @@ struct SkillGenerationView: View {
         Text(item.rawValue).font(.headline).foregroundStyle(.primary)
         Spacer(minLength: 8)
         Image(systemName: provider == item ? "checkmark.circle.fill" : "circle")
-          .font(.title3).foregroundStyle(provider == item ? Color.accentColor : .secondary)
+          .font(.title3).foregroundStyle(provider == item ? TrainingStyle.mark : .secondary)
           .accessibilityHidden(true)
       }
       .padding(15)
       .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
       .overlay {
         RoundedRectangle(cornerRadius: 18).stroke(
-          provider == item ? Color.accentColor : Color(uiColor: .separator),
+          provider == item ? TrainingStyle.mark : Color(uiColor: .separator),
           lineWidth: provider == item ? 1 : 0.5)
       }
       .contentShape(.rect(cornerRadius: 18))

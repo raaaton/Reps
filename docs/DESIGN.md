@@ -1,5 +1,13 @@
 # Reps — design et interactions
 
+## 22 December 2026 — monochrome correction, build 145
+
+This supersedes the earlier blue symbol treatment and the separate weekly
+panel. Use adaptive label ink on system surfaces and inverse ink on filled
+actions. Keep destructive red. In Progress let the native section draw the
+background, separators and outside corners for both weekly totals and History.
+The following Streak section uses the same surface.
+
 ## 22 December 2026 — training hierarchy
 
 Reps uses an ink surface for the current workout, rest clock, weekly totals

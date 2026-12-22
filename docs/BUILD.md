@@ -1,5 +1,14 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 22 December 2026 — Reps 1.5.23 (145)
+
+Strict lint, 498 XCTest cases (one skipped), 10 Swift Testing cases and
+14 metadata and style checks passed after the Debug build restored the
+app bundle required by the metadata tests. Release and unsigned inspection
+passed. Verified the Firefox Downloads copy byte for byte. The iPhone had
+1.5.22 under the existing alternate identifier. Installation and visual checks
+remain pending.
+
 ## 22 December 2026 — Reps 1.5.22 (144)
 
 Strict lint, 498 XCTest cases (one skipped), 10 Swift Testing cases and
