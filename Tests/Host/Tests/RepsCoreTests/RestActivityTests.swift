@@ -35,7 +35,7 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testProjectionUsesPersistedRestIdentityDeadlineAndNextSet() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await resting(repository)
     let snapshot = try XCTUnwrap(RestActivitySnapshot.current(in: workout, at: now + 15_000))
     XCTAssertEqual(snapshot.restID, workout.rest?.id)
@@ -50,7 +50,7 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testPausedProjectionKeepsRemainingWithoutRunningAnotherTimer() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await resting(repository)
     let rest = try XCTUnwrap(workout.rest)
     try await repository.changeRest(id: rest.id, action: .pause, now: now + 20_000)
@@ -63,7 +63,7 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testOldPauseCannotChangeResumedDeadlineAndOldResumeCannotChangeNewPause() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await resting(repository)
     let id = try XCTUnwrap(workout.rest?.id)
     try await repository.changeRest(
@@ -88,9 +88,9 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let app = try RepsRepository(path: path)
+    let app = try fixtureRepository(path: path)
     let workout = try await resting(app)
-    let external = try RepsRepository(path: path)
+    let external = try fixtureRepository(path: path)
     let id = try XCTUnwrap(workout.rest?.id)
     for time in [now + 20_000, now + 25_000] {
       try await external.changeRest(
@@ -102,7 +102,7 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testProjectionDoesNotExposeActiveSeriesOrSkippedCancelledOrExpiredRest() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let ready = try await start(repository)
     XCTAssertNil(RestActivitySnapshot.current(in: ready, at: now))
     try await record(repository, ready, time: now)
@@ -122,7 +122,7 @@ final class RestActivityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testActivityReadDoesNotConsumeForegroundExpiryFeedback() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await resting(repository)
     let projection = try await repository.restActivitySnapshot(now: now + 200_000)
     XCTAssertNil(projection)

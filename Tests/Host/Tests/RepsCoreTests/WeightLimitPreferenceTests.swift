@@ -15,13 +15,13 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
   func testSettingPersistsAndChangesCombinationsAndValidationAboveAndBelowTen() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let initial = try await r.snapshot()
     XCTAssertEqual(initial.maximumWeightObjects, 10)
     try await clear(r)
     try await r.saveWeightItem(books())
     try await r.saveMaximumWeightObjects(3)
-    var snapshot = try await RepsRepository(path: path).snapshot()
+    var snapshot = try await fixtureRepository(path: path).snapshot()
     XCTAssertEqual(snapshot.maximumWeightObjects, 3)
     XCTAssertEqual(
       try WeightInventory.loads(
@@ -41,7 +41,7 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidAndOverComplexSettingChangesRollBack() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await clear(r)
     try await r.saveMaximumWeightObjects(1)
     for i in 0..<13 {
@@ -60,7 +60,7 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
   }
 
   func testLoweringLimitPreservesPendingAndRecordedSnapshots() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await clear(r)
     try await r.saveWeightItem(books())
     let snapshot = try await r.snapshot()
@@ -85,12 +85,12 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
   }
 
   func testArchiveRestoresLimitAndLegacySevenDefaultsToTen() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.saveMaximumWeightObjects(20)
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 16)
-    let target = try RepsRepository(path: ":memory:")
+    XCTAssertEqual(decoded.version, 17)
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
     let restored = try await target.snapshot()
@@ -125,14 +125,14 @@ final class WeightLimitPreferenceTests: XCTestCase, @unchecked Sendable {
   func testSchemaEighteenMigrationPreservesTrainingAndDefaultsToTen() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let before = try await r.exportTraining(now: now)
     let db = try SQLiteDatabase(path: path)
     try db.execute("ALTER TABLE preferences DROP COLUMN maximum_weight_objects")
     try db.execute("PRAGMA user_version=18")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 27)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 28)
   }
 }

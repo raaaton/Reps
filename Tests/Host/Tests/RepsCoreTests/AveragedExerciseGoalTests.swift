@@ -73,7 +73,7 @@ final class AveragedExerciseGoalTests: XCTestCase, @unchecked Sendable {
   func testUpgradeRepairsExistingMixedBulgarianGoalAndRunsOnlyOnce() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let snapshot = try await r.snapshot()
     let definition = try XCTUnwrap(snapshot.exercises.first { $0.id == "bulgarians" })
     let loads = try WeightInventory.loads(items: snapshot.weightItems)
@@ -112,7 +112,7 @@ final class AveragedExerciseGoalTests: XCTestCase, @unchecked Sendable {
       ])
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=14")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let repaired = try await reopened.goalContext(exerciseID: "bulgarians", scheduleID: "legs")
     XCTAssertEqual(repaired.adopted?.load.grams, 7500)
     XCTAssertEqual(repaired.adopted?.repetitions, [11, 11, 11, 11])
@@ -121,7 +121,7 @@ final class AveragedExerciseGoalTests: XCTestCase, @unchecked Sendable {
     var customized = try XCTUnwrap(repaired.adopted)
     customized.repetitions = [8, 8, 8, 8]
     try await reopened.saveGoal(customized, original: repaired.adopted, scheduleID: "legs")
-    let again = try RepsRepository(path: path)
+    let again = try fixtureRepository(path: path)
     let persisted = try await again.goalContext(exerciseID: "bulgarians", scheduleID: "legs")
     XCTAssertEqual(persisted.adopted, customized)
   }

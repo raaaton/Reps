@@ -12,7 +12,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   func testSeedAndReopenDoNotDuplicateOrOverwriteChanges() async throws {
     let path = temporaryPath()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     XCTAssertEqual(initial.exercises.count, 5)
     XCTAssertEqual(initial.schedules.count, 3)
@@ -25,7 +25,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
     legs.weekday = 3
     legs.reminderMinutes = 7 * 60 + 23
     try await repository.saveSchedule(legs)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.schedules.count, 3)
     XCTAssertEqual(snapshot.schedules.first?.name, "Jambes maison")
@@ -37,7 +37,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   func testScheduleOrderAndDisabledEmptySchedulePersist() async throws {
     let path = temporaryPath()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     var push = initial.schedules[1]
     push.exerciseIDs.reverse()
@@ -47,14 +47,14 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
     push.isEnabled = false
     push.exerciseIDs = []
     try await repository.saveSchedule(push)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertFalse(snapshot.schedules[1].isEnabled)
     XCTAssertEqual(snapshot.schedules[1].exerciseIDs, [])
   }
 
   func testInvalidScheduleWritesLeaveAllRowsUnchanged() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     var proposed = initial.schedules[0]
     let cases: [(String, (inout TrainingSchedule) -> Void)] = [
@@ -82,7 +82,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   func testExerciseEditingCreationAndTargetValidation() async throws {
     let path = temporaryPath()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     var exercise = initial.exercises[0]
     exercise.name = "Bulgarians test"
@@ -111,7 +111,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
       try await repository.saveExercise(exercise)
       XCTFail("Accepted zero sets")
     } catch {}
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.exercises.count, 6)
     XCTAssertEqual(snapshot.exercises.first?.minimumReps, 10)
@@ -120,7 +120,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCannotDisableLastExerciseOfActiveSchedule() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     var exercise = initial.exercises[0]
     exercise.isEnabled = false
@@ -146,13 +146,13 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   func testRestPersistsAndInvalidValuesAreRejected() async throws {
     let path = temporaryPath()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     try await repository.saveRest(seconds: 137)
     do {
       try await repository.saveRest(seconds: 0)
       XCTFail("Accepted no rest")
     } catch {}
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.restSeconds, 137)
   }
@@ -164,7 +164,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(sqlite3_open(path, &handle), SQLITE_OK)
     XCTAssertEqual(sqlite3_exec(handle, "PRAGMA user_version=99", nil, nil, nil), SQLITE_OK)
     sqlite3_close(handle)
-    XCTAssertThrowsError(try RepsRepository(path: path))
+    XCTAssertThrowsError(try fixtureRepository(path: path))
     XCTAssertEqual(sqlite3_open(path, &handle), SQLITE_OK)
     defer { sqlite3_close(handle) }
     var statement: OpaquePointer?
@@ -178,7 +178,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   func testFailureDuringScheduleReplacementRollsBackAllWrites() async throws {
     let path = temporaryPath()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     let injection = try SQLiteDatabase(path: path)
     try injection.execute(
@@ -204,7 +204,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
   }
 
   func testConcurrentEditsCannotOccupyTheSameDay() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     var legs = initial.schedules[0]
     var push = initial.schedules[1]
@@ -243,7 +243,7 @@ final class PlanningTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(TrainingSnapshot.isoWeekday(on: midnight, calendar: calendar), 7)
     let monday = midnight.addingTimeInterval(24 * 3600)
     XCTAssertEqual(TrainingSnapshot.isoWeekday(on: monday, calendar: calendar), 1)
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     XCTAssertEqual(initial.schedule(on: sunday, calendar: utc)?.id, "pull-abs")
     XCTAssertNil(initial.schedule(on: sunday, calendar: calendar))

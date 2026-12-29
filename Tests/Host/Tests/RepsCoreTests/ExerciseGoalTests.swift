@@ -23,7 +23,7 @@ final class ExerciseGoalTests: XCTestCase, @unchecked Sendable {
   func testAdoptionPersistedAndActiveSnapshotUnchangedByLaterGoal() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await r.addHistoricalWorkout(entry(), now: now, calendar: calendar)
     let context = try await r.goalContext(exerciseID: "chin-ups")
     let suggestion = try XCTUnwrap(context.suggestion)
@@ -31,7 +31,7 @@ final class ExerciseGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(suggestion.goal.load.grams, 4500)
     XCTAssertEqual(suggestion.goal.repetitions, [8, 8, 8, 8])
     try await r.adoptGoal(suggestion, original: nil)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let persisted = try await reopened.goalContext(exerciseID: "chin-ups")
     XCTAssertEqual(persisted.adopted, suggestion.goal)
     let workout = try await reopened.startWorkout(
@@ -50,7 +50,7 @@ final class ExerciseGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertFalse(latest.isAvailable)
   }
   func testOneRepetitionProposalAndHighEffortMaintain() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.addHistoricalWorkout(entry(reps: [10, 10, 9, 8]), now: now, calendar: calendar)
     var context = try await r.goalContext(exerciseID: "chin-ups")
     XCTAssertEqual(context.suggestion?.goal.repetitions, [10, 10, 9, 9])
@@ -64,7 +64,7 @@ final class ExerciseGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(context.suggestion?.reason, .keep)
   }
   func testStaleAdoptionAndInvalidGoalAreRefusedWithoutReplacingSavedGoal() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.addHistoricalWorkout(entry(), now: now, calendar: calendar)
     let context = try await r.goalContext(exerciseID: "chin-ups")
     let suggestion = try XCTUnwrap(context.suggestion)
@@ -93,7 +93,7 @@ final class ExerciseGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(current.adopted, valid)
   }
   func testContextualLoadOverrideDoesNotChangeLongTermGoal() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let initial = try await r.goalContext(exerciseID: "chin-ups")
     var goal = try XCTUnwrap(initial.suggestion?.goal)
     goal.load = try WeightInventory.loads(items: await r.snapshot().weightItems).first {

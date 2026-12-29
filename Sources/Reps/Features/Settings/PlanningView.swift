@@ -57,14 +57,7 @@ struct PlanningView: View {
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Add Workout", systemImage: "plus") {
-            if let day = (1...7).first(where: { day in
-              !snapshot.schedules.contains { $0.weekday == day }
-            }) {
-              editing = TrainingSchedule(
-                id: UUID().uuidString, name: "", weekday: day,
-                isEnabled: snapshot.exercises.contains { $0.isEnabled },
-                reminderMinutes: nil, exerciseIDs: [])
-            }
+            editing = snapshot.newWorkout()
           }.tint(TrainingStyle.mark)
             .disabled(busy || snapshot.schedules.count == 7)
         }
@@ -112,6 +105,7 @@ struct ScheduleEditor: View {
   @EnvironmentObject private var store: TrainingStore
   @State private var draft: TrainingSchedule
   @State private var selecting = false
+  @State private var creatingFirstExercise = false
   @State private var newExercise: TrainingExercise?
   @State private var query = ""
   @State private var saving = false
@@ -191,8 +185,16 @@ struct ScheduleEditor: View {
           let ids = offsets.map { draft.exerciseIDs[$0] }
           for id in ids { draft.removeAssignment(id) }
         }
-        Button("Add Exercises", systemImage: "plus") { selecting = true }
-          .moveDisabled(true).deleteDisabled(true)
+        Button(
+          snapshot.exercises.isEmpty ? "Create Exercise" : "Add Exercises", systemImage: "plus"
+        ) {
+          if snapshot.exercises.isEmpty {
+            creatingFirstExercise = true
+          } else {
+            selecting = true
+          }
+        }
+        .moveDisabled(true).deleteDisabled(true)
       } header: {
         HStack {
           Text("Exercises")
@@ -250,6 +252,13 @@ struct ScheduleEditor: View {
           skillDraft = nil
         }
       }.environment(\.editMode, .constant(.inactive))
+    }
+    .sheet(isPresented: $creatingFirstExercise) {
+      NavigationStack {
+        ExerciseEditor(exercise: TrainingExercise.newExercise(), isNew: true) { saved in
+          if saved.isEnabled { draft.addExercise(saved.id) }
+        }
+      }
     }
     .sheet(isPresented: $selecting, onDismiss: { query = "" }) {
       NavigationStack {

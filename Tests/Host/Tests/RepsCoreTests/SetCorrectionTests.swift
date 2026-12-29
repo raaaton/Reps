@@ -11,7 +11,7 @@ final class SetCorrectionTests: XCTestCase, @unchecked Sendable {
     return c
   }
   func testCorrectionPreservesRestPhaseTimestampAndRejectsStaleInput() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let workout = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     let exercise = try XCTUnwrap(workout.currentExercise)
     try await r.beginSet(workoutID: workout.id, exerciseID: exercise.id, number: 1, now: now + 1000)
@@ -53,7 +53,7 @@ final class SetCorrectionTests: XCTestCase, @unchecked Sendable {
     } catch {}
   }
   func testCorrectingFromEquipmentPreservesCompositionAndRest() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await repository.startWorkout(
       scheduleID: "pull-abs", now: now, calendar: calendar)
     let exercise = try XCTUnwrap(workout.currentExercise)
@@ -92,7 +92,7 @@ final class SetCorrectionTests: XCTestCase, @unchecked Sendable {
   }
 
   func testChangedChargeDropsUnknownCompositionAndDoesNotResetRunningNextSet() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     let ex = try XCTUnwrap(w.currentExercise)
     try await r.beginSet(workoutID: w.id, exerciseID: ex.id, number: 1, now: now + 1)

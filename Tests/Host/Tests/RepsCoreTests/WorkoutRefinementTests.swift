@@ -22,7 +22,7 @@ final class WorkoutRefinementTests: XCTestCase, @unchecked Sendable {
     return try await r.startWorkout(scheduleID: plan.id, now: now, calendar: calendar)
   }
   func testTransitionRestStartsAtLastSetAndFeelingDoesNotRestartIt() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await setup(r)
     let e = try XCTUnwrap(w.currentExercise)
     try await r.beginSet(workoutID: w.id, exerciseID: e.id, number: 1, now: now)
@@ -53,7 +53,7 @@ final class WorkoutRefinementTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(ready.phase(at: now + 21_000), .readySet)
   }
   func testCompletedWorkoutMatchesActualResultWithoutAdoptingSuggestedLoad() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await setup(r, single: true)
     let e = try XCTUnwrap(w.currentExercise)
     let context = try await r.goalContext(exerciseID: "chin-ups")
@@ -82,7 +82,7 @@ final class WorkoutRefinementTests: XCTestCase, @unchecked Sendable {
 
 extension ExerciseGoalTests {
   func testVeryHighFeelingSuggestsNearestLighterLoadAndPreservesReps() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.addHistoricalWorkout(
       entry(reps: [10, 10, 9, 8], feeling: 95), now: now, calendar: calendar)
     let c = try await r.goalContext(exerciseID: "chin-ups")
@@ -94,7 +94,7 @@ extension ExerciseGoalTests {
     XCTAssertEqual(assessment.nextLoad?.grams, 3000)
   }
   func testExactlyNineDoesNotSuggestLighterLoad() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.addHistoricalWorkout(
       entry(reps: [10, 10, 9, 8], feeling: 90), now: now, calendar: calendar)
     let c = try await r.goalContext(exerciseID: "chin-ups")
@@ -120,11 +120,11 @@ extension WorkoutSupportTests {
   func testStretchAutomaticallyCompletesAtExactDeadlineEvenAfterReload() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let (w, deadline) = try await stretching(r)
     let early = try await r.workoutOverview(now: deadline - 1)
     XCTAssertEqual(early.active?.id, w.id)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let expired = try await reopened.workoutOverview(now: deadline + 60_000)
     XCTAssertNil(expired.active)
     let saved = try await reopened.workout(id: w.id)
@@ -141,7 +141,7 @@ extension WorkoutSupportTests {
 
 extension WorkoutRefinementTests {
   func testGoalMatchesAboveProgramResultRatherThanSilentlyClampingIt() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await setup(r, single: true)
     let e = try XCTUnwrap(w.currentExercise)
     try await r.beginSet(workoutID: w.id, exerciseID: e.id, number: 1, now: now)
@@ -154,7 +154,7 @@ extension WorkoutRefinementTests {
     XCTAssertEqual(c.suggestion?.goal.repetitions, [14])
   }
   func testCancelledWorkoutDoesNotReplaceGoalWithPartialPerformance() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await setup(r, single: true)
     let e = try XCTUnwrap(w.currentExercise)
     let c = try await r.goalContext(exerciseID: "chin-ups")
@@ -169,7 +169,7 @@ extension WorkoutRefinementTests {
     XCTAssertEqual(after.adopted, goal)
   }
   func testTransitionRestExpiredWhileRatingDoesNotStartAgainAfterFeeling() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await setup(r)
     let e = try XCTUnwrap(w.currentExercise)
     try await r.beginSet(workoutID: w.id, exerciseID: e.id, number: 1, now: now)
@@ -186,7 +186,7 @@ extension WorkoutRefinementTests {
 
 extension WorkoutSupportTests {
   func testLateStretchFinishStillRecordsTargetRatherThanExtraTime() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let (w, deadline) = try await stretching(r)
     let step = try XCTUnwrap(w.currentSupport)
     try await r.finishSupport(workoutID: w.id, stepID: step.id, now: deadline + 60_000)
@@ -195,7 +195,7 @@ extension WorkoutSupportTests {
     XCTAssertEqual(ended.support?.steps.last?.durationMS, 30_000)
   }
   func testAutomaticStretchFeedbackIsClaimedOnlyOnce() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let (w, deadline) = try await stretching(r)
     let first = try await r.workoutOverview(now: deadline)
     XCTAssertEqual(first.expiredStretchIDs, [try XCTUnwrap(w.currentSupport?.id)])
@@ -206,7 +206,7 @@ extension WorkoutSupportTests {
 
 extension ExerciseGoalTests {
   func testLighterSuggestionDoesNotRequirePreviousLoadInCurrentInventory() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var draft = entry(reps: [10, 10, 9, 8], feeling: 95)
     draft.exercises[0].sets = [10, 10, 9, 8].map {
       ManualWorkoutSet(repetitions: $0, weightGrams: 4000)
@@ -217,7 +217,7 @@ extension ExerciseGoalTests {
     XCTAssertEqual(c.suggestion?.goal.repetitions, [10, 10, 9, 8])
   }
   func testBodyweightWithVeryHighFeelingNeverInventsNegativeLoad() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var draft = entry(reps: [10, 10, 9, 8], feeling: 100)
     draft.exercises[0].sets = [10, 10, 9, 8].map {
       ManualWorkoutSet(repetitions: $0, weightGrams: 0)
@@ -228,7 +228,7 @@ extension ExerciseGoalTests {
     XCTAssertEqual(c.suggestion?.goal.repetitions, [10, 10, 9, 8])
   }
   func testTimedFeelingAboveNineSuggestsLessWeightWithoutChangingDuration() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     var target = try XCTUnwrap(snapshot.exercises.first { $0.id == "l-sit" })
     target.durationSeconds = 15

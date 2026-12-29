@@ -42,7 +42,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
 
   func testInvalidLocalNamesCannotBlockExports() async throws {
     for name in invalidNames {
-      let repository = try RepsRepository(path: ":memory:")
+      let repository = try fixtureRepository(path: ":memory:")
       let before = try await repository.snapshot()
       var exercise = before.exercises[0]
       exercise.name = name
@@ -64,7 +64,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
 
   func testInvalidManualNamesPreserveHistoryAndExport() async throws {
     for name in invalidNames {
-      let repository = try RepsRepository(path: ":memory:")
+      let repository = try fixtureRepository(path: ":memory:")
       await reject { try await repository.addHistoricalWorkout(draft(name: name), now: now) }
       let empty = try await repository.workoutOverview(now: now)
       XCTAssertTrue(empty.history.isEmpty)
@@ -82,7 +82,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
   }
 
   func testTextBoundaryRoundTripsWithoutTruncation() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var exercise = (try await repository.snapshot()).exercises[0]
     exercise.name = String(repeating: "🧗", count: 1024)
     try await repository.saveExercise(exercise)
@@ -92,7 +92,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCancelAfterClockReversalPreservesSavedSeries() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await startAndRecord(repository)
     let before = try await repository.workout(id: session.id)
     await reject { try await repository.cancelWorkout(id: session.id, now: now + 1000) }
@@ -103,7 +103,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
   }
 
   func testNewSetAfterClockReversalPreservesPreviousSeries() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await startAndRecord(repository)
     let resting = try await repository.workout(id: session.id)
     let rest = try XCTUnwrap(resting.rest)
@@ -119,7 +119,7 @@ final class GlobalAuditTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCancelDuringFutureCountdownRemainsAllowed() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var schedule = (try await repository.snapshot()).schedules.first { $0.id == "pull-abs" }!
     schedule.exerciseIDs = ["l-sit"]
     try await repository.saveSchedule(schedule)

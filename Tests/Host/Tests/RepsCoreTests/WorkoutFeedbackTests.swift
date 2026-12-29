@@ -5,7 +5,7 @@ import XCTest
 final class WorkoutFeedbackTests: XCTestCase, @unchecked Sendable {
   func testSavedSetProducesOneSuccessButReadingOrCorrectingDoesNot() async throws {
     let helper = WorkoutTests(name: "fixture", testClosure: { _ in })
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let started = try await helper.start(repository)
     let before = try await repository.workoutOverview(now: helper.now)
     try await helper.record(repository, started, time: helper.now)
@@ -27,7 +27,7 @@ final class WorkoutFeedbackTests: XCTestCase, @unchecked Sendable {
 
   func testRestPauseResumeAndExpiryDoNotProduceSuccess() async throws {
     let helper = WorkoutTests(name: "fixture", testClosure: { _ in })
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let started = try await helper.start(repository)
     try await helper.record(repository, started, time: helper.now)
     let running = try await repository.workoutOverview(now: helper.now + 13_000)
@@ -45,7 +45,7 @@ final class WorkoutFeedbackTests: XCTestCase, @unchecked Sendable {
 
   func testFinishWorkoutSucceedsButCancellationIsSilent() async throws {
     let helper = WorkoutTests(name: "fixture", testClosure: { _ in })
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var session = try await helper.start(repository, sets: 1)
     for index in 0..<2 {
       let time = helper.now + index * 30_000

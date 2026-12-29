@@ -35,12 +35,18 @@ final class MuscleMassTests: XCTestCase, @unchecked Sendable {
       "CREATE TABLE body_weight_measurements(id TEXT PRIMARY KEY,day_key TEXT UNIQUE,grams INTEGER)"
     )
     try db.execute("INSERT INTO body_weight_measurements VALUES('a','2026-10-01',70000)")
+    try db.execute(
+      "CREATE TABLE preferences(id INTEGER PRIMARY KEY, backpack_weight_grams INTEGER NOT NULL CHECK(backpack_weight_grams>0))"
+    )
+    try db.execute("INSERT INTO preferences VALUES(1,1250)")
     try db.execute("PRAGMA user_version=26")
     try TrainingSchema.migrate(db)
+    XCTAssertEqual(
+      try db.query("SELECT * FROM preferences").first?.integer("backpack_weight_grams"), 1250)
     let row = try XCTUnwrap(db.query("SELECT * FROM body_weight_measurements").first)
     XCTAssertNil(try row.optionalInteger("muscle_milli_percent"))
     XCTAssertEqual(try row.integer("grams"), 70_000)
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let old = BodyWeightMeasurement(id: "a", dayKey: "2026-10-01", grams: 70_000)
     try await repo.saveBodyWeight(old, original: nil, now: now)
     var legacy = try await repo.exportTraining(now: now)
@@ -51,7 +57,7 @@ final class MuscleMassTests: XCTestCase, @unchecked Sendable {
       id: old.id, dayKey: old.dayKey, grams: old.grams, muscleMilliPercent: 40_500)
     try await repo.saveBodyWeight(edited, original: old, now: now)
     let archive = try await repo.exportTraining(now: now)
-    let destination = try RepsRepository(path: ":memory:")
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(
       TrainingArchive.decode(archive.encoded()), now: now)
     try await destination.applyTrainingImport(preview, now: now)

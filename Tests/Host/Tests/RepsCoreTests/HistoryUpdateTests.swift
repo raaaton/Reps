@@ -21,7 +21,7 @@ final class HistoryUpdateTests: XCTestCase, @unchecked Sendable {
       ])
   }
   func testUpdateKeepsIdentityArchivedDefinitionAndRefreshesLatestByCalendarDate() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     try await repository.addHistoricalWorkout(
       draft("older", time: now - 172_800_000), now: now, calendar: calendar)
     try await repository.addHistoricalWorkout(
@@ -50,7 +50,7 @@ final class HistoryUpdateTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(after?.sets.first?.repetitions, 10)
   }
   func testStaleFutureAndInvalidEditsCannotOverwriteOrResurrect() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let first = draft("one", time: now - 86_400_000)
     try await repository.addHistoricalWorkout(first, now: now, calendar: calendar)
     let original = try await repository.workout(id: "one")
@@ -89,7 +89,7 @@ final class HistoryUpdateTests: XCTestCase, @unchecked Sendable {
     XCTAssertTrue(overview.history.isEmpty)
   }
   func testActiveEditRejectedAndCancelledStatusPreservedWithMissingFeeling() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await repository.startWorkout(
       scheduleID: "pull-abs", now: now, calendar: calendar)
     var edit = ManualWorkout(
@@ -119,7 +119,7 @@ final class HistoryUpdateTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCorrectingManualSeriesCountMakesEligibleCurrentGoal() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var entry = draft("correction", time: now - 86_400_000)
     entry.exercises[0].sets.removeLast()
     try await repository.addHistoricalWorkout(entry, now: now, calendar: calendar)

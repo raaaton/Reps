@@ -41,12 +41,12 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
     return try LegacyTrainingFixture.data(withJSONObject: removingNewTrainingFields(root))
   }
   func testVersionThreeRoundTripRestoresWeightsAndReminder() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await setup(r)
     let archive = try await r.exportTraining(now: now)
-    XCTAssertEqual(archive.version, 16)
+    XCTAssertEqual(archive.version, 17)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let destination = try RepsRepository(path: ":memory:")
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)
     try await destination.applyTrainingImport(preview, now: now)
     let weights = try await destination.bodyWeightMeasurements()
@@ -58,9 +58,9 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
   }
   func testOldArchivesPreserveWeightDataAndReminder() async throws {
     for version in [1, 2] {
-      let destination = try RepsRepository(path: ":memory:")
+      let destination = try fixtureRepository(path: ":memory:")
       try await setup(destination)
-      let source = try RepsRepository(path: ":memory:")
+      let source = try fixtureRepository(path: ":memory:")
       try await source.saveRest(seconds: 60)
       let old = try await source.exportTraining(now: now)
       let decoded = try TrainingArchive.decode(legacyData(old, version: version))
@@ -77,7 +77,7 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
     }
   }
   func testCSVReplacementKeepsBodyWeightsAndReminder() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await setup(r)
     let manual = ManualWorkout(
       id: "past", name: "Past", performedAt: now - 86_400_000,
@@ -100,13 +100,13 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
   func testCorruptArchiveAndSQLFailureCannotPartiallyReplaceWeights() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await setup(r)
     let original = try await r.exportTraining(now: now)
     var corrupt = original
     corrupt.contents.bodyWeights += [weight("duplicate")]
     XCTAssertThrowsError(try corrupt.encoded())
-    let source = try RepsRepository(path: ":memory:")
+    let source = try fixtureRepository(path: ":memory:")
     try await source.saveBodyWeight(
       BodyWeightMeasurement(id: "incoming", dayKey: "2026-10-12", grams: 71000), original: nil,
       now: now)
@@ -128,7 +128,7 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
   func testMigrationElevenPreservesConfigurationAndActiveWorkout() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await r.saveRest(seconds: 97)
     let before = try await r.snapshot()
     let active = try await r.startWorkout(scheduleID: "legs", now: now)
@@ -139,7 +139,7 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
     }
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=11")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.snapshot()
     let restored = try await reopened.workout(id: active.id)
     let prefs = try await reopened.reminderContext().preferences

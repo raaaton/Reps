@@ -16,7 +16,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
         ]), now: now)
   }
   func testJSONAndCSVRoundTripPreserveSnapshotsAndExactHistoricalDecimals() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await history(r)
     let archive = try await r.exportTraining(now: now)
     let encoded = try archive.encoded()
@@ -31,10 +31,10 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertFalse(String(decoding: csv, as: UTF8.self).contains("photos"))
   }
   func testCSVImportReplacesOnlyHistoryAndSecondImportIsIdempotent() async throws {
-    let source = try RepsRepository(path: ":memory:")
+    let source = try fixtureRepository(path: ":memory:")
     try await history(source)
     let records = try await source.exportTraining(now: now).contents.workouts
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let baseline = try await target.snapshot()
     let preview = try await target.previewCSVImport(records, now: now)
     XCTAssertEqual(preview.workoutCount, 1)
@@ -53,7 +53,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(recovery?.contents.workouts.count, 0)
   }
   func testRestoreKeepsRecoveryAndRejectsStalePreviewWithoutChangingData() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let original = try await r.exportTraining(now: now)
     try await history(r)
     try await r.saveRest(seconds: 90)
@@ -76,7 +76,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(recovery.contents.configuration.restSeconds, 60)
   }
   func testCSVReplacesOldConflictingIDsButRejectsDuplicatesWithinFile() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await history(r)
     let archive = try await r.exportTraining(now: now)
     var changed = archive.contents.workouts[0]
@@ -102,7 +102,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertThrowsError(try TrainingCSV.decode(Data("wrong,headers\n1,2".utf8)))
   }
   func testActiveWorkoutExportsButRestoreAndPrivatePhotoManifestAreRefused() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let empty = try await r.exportTraining(now: now)
     let csvPreview = try await r.previewCSVImport([], now: now)
     var calendar = Calendar(identifier: .gregorian)
@@ -136,7 +136,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
   }
   func testEmptyCSVIsReadableAndUnknownPrivatePayloadIsRejected() async throws {
     XCTAssertEqual(try TrainingCSV.decode(TrainingCSV.encode([])), [])
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let archive = try await r.exportTraining(now: now)
     var object = try XCTUnwrap(
       JSONSerialization.jsonObject(with: archive.encoded()) as? [String: Any])
@@ -145,7 +145,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
       try TrainingArchive.decode(LegacyTrainingFixture.data(withJSONObject: object)))
   }
   func testCancelledTimedPreparationAndGoalsSurviveBothFormatsAndRestore() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
     schedule.exerciseIDs = ["l-sit"]
@@ -169,7 +169,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(
       try TrainingCSV.decode(TrainingCSV.encode(archive.contents.workouts)),
       archive.contents.workouts)
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(
       TrainingArchive.decode(archive.encoded()), now: now + 2000)
     try await target.applyTrainingImport(preview, now: now + 2000)
@@ -181,7 +181,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
   }
 
   func testNoncanonicalCalendarKeyAndOverwideCSVAreRejected() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await history(r)
     let archive = try await r.exportTraining(now: now)
     let old = archive.contents.workouts[0]
@@ -199,7 +199,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertThrowsError(try TrainingCSV.decode(wide))
   }
   func testReplacementArchiveLimitRefusesImportAndPreservesExistingRecovery() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     func large(_ id: String) -> WorkoutSession {
       let def = TrainingExercise(
         id: "chin-ups", name: "Chin-ups", tracking: .repetitions, setCount: 1000, minimumReps: 8,
@@ -235,9 +235,9 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
   func testForcedSQLFailureRollsBackNewRowsAndRecoverySnapshot() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let source = try RepsRepository(path: ":memory:")
+    let source = try fixtureRepository(path: ":memory:")
     try await history(source, id: "first")
-    let target = try RepsRepository(path: path)
+    let target = try fixtureRepository(path: path)
     let first = try await source.exportTraining(now: now)
     let initial = try await target.previewCSVImport(first.contents.workouts, now: now)
     try await target.applyTrainingImport(initial, now: now)
@@ -268,7 +268,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     let records = try TrainingCSV.decode(csv)
     XCTAssertEqual(records.count, 117)
     XCTAssertEqual(records.flatMap(\.exercises).flatMap(\.sets).count, 752)
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let preview = try await r.previewCSVImport(records, now: now + 86_400_000)
     try await r.applyTrainingImport(preview, now: now + 86_400_000)
     let archive = try await r.exportTraining(now: now + 86_400_000)
@@ -284,10 +284,10 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCSVReplacementLeavesOnlyImportedHistoryAndRetainsAllSettingsAndRecovery() async throws {
-    let source = try RepsRepository(path: ":memory:")
+    let source = try fixtureRepository(path: ":memory:")
     try await history(source, id: "incoming")
     let incoming = try await source.exportTraining(now: now).contents.workouts
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     try await history(target, id: "old-one")
     try await history(target, id: "old-two")
     try await target.saveRest(seconds: 90)
@@ -317,7 +317,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(restored.contents, before.contents)
   }
   func testCSVEmptyReplacementAndStalePreviewRemainSafe() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await history(r)
     let before = try await r.exportTraining(now: now)
     let stale = try await r.previewCSVImport([], now: now)
@@ -338,11 +338,11 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
   }
 
   func testReorderedIdenticalCSVDoesNotReplaceExistingRecovery() async throws {
-    let source = try RepsRepository(path: ":memory:")
+    let source = try fixtureRepository(path: ":memory:")
     try await history(source, id: "a")
     try await history(source, id: "b")
     let incoming = try await source.exportTraining(now: now).contents.workouts
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     try await history(target, id: "previous-data")
     let initial = try await target.previewCSVImport(incoming, now: now)
     try await target.applyTrainingImport(initial, now: now)

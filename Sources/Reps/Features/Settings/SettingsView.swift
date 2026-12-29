@@ -97,6 +97,9 @@ struct SettingsView: View {
 
 extension TrainingSnapshot {
   var equipmentSummary: String {
+    if backpackWeightGrams == 0 {
+      return barWeightGrams.map { "Bar \(WorkoutLabels.weight($0)) kg" } ?? "Bodyweight only"
+    }
     let bag = "Backpack \(WorkoutLabels.weight(backpackWeightGrams)) kg"
     if let barWeightGrams { return bag + " · Bar \(WorkoutLabels.weight(barWeightGrams)) kg" }
     return bag + " · Add a bar"

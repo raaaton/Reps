@@ -5,7 +5,7 @@ import XCTest
 
 final class VariantWorkoutTests: XCTestCase, @unchecked Sendable {
   func testSessionChoiceLoadsOwnGoalsAndLocksEvenAfterCancelledCountdown() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "chin-ups" })
     var variant = ExerciseVariant.base(for: parent)
@@ -46,7 +46,7 @@ final class VariantWorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testGoalsAndHistoryDoNotCrossVariants() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "push-ups" })
     var variant = ExerciseVariant.base(for: parent)
@@ -92,7 +92,7 @@ final class VariantWorkoutTests: XCTestCase, @unchecked Sendable {
 
 extension VariantWorkoutTests {
   func testChangingProgramSetsResizesOnlyThatContextAndKeepsOtherVariantGoals() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "push-ups" })
     var variant = ExerciseVariant.base(for: parent)
@@ -120,7 +120,7 @@ extension VariantWorkoutTests {
   }
 
   func testCancelledCountdownLockSurvivesArchiveRestore() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let now = 1_794_096_000_000
     var snapshot = try await repository.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
@@ -135,7 +135,7 @@ extension VariantWorkoutTests {
       now: now + 100)
     let archive = try await repository.exportTraining(now: now + 200)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now + 200)
     try await target.applyTrainingImport(preview, now: now + 200)
     snapshot = try await target.snapshot()
@@ -153,7 +153,7 @@ extension VariantWorkoutTests {
 
 extension VariantWorkoutTests {
   func testRepeatedExerciseRowsKeepTheirProgressionsThroughRecordingAndRestore() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let now = 1_791_633_600_000
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
@@ -220,7 +220,7 @@ extension VariantWorkoutTests {
 
     let archive = try await repository.exportTraining(now: now + 500)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let restored = try RepsRepository(path: ":memory:")
+    let restored = try fixtureRepository(path: ":memory:")
     let preview = try await restored.previewArchiveImport(decoded, now: now + 500)
     try await restored.applyTrainingImport(preview, now: now + 500)
     let restoredWorkout = try await restored.workout(id: active.id)

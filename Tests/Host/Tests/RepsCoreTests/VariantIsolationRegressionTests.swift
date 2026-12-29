@@ -6,7 +6,7 @@ import XCTest
 final class VariantIsolationRegressionTests: XCTestCase, @unchecked Sendable {
   let now = 1_794_096_000_000
   func configured() async throws -> (RepsRepository, TrainingExercise, ExerciseVariant) {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "chin-ups" })
     var variant = ExerciseVariant.base(for: parent)
@@ -87,7 +87,7 @@ final class VariantIsolationRegressionTests: XCTestCase, @unchecked Sendable {
       ).isEmpty)
   }
   func testTimedVariantEditReconcilesOtherProgramGoals() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "l-sit" })
     var variant = ExerciseVariant.base(for: parent)

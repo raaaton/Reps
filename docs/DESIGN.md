@@ -1,5 +1,14 @@
 # Reps — design et interactions
 
+## 29 December 2026 — First workout
+
+Following [Apple’s onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding),
+let people learn by doing and keep setup optional. Reps uses a scrollable
+Today empty state with a primary Create Workout action and separate import
+and equipment links. The four tabs remain available. The editor defaults
+to today for the first workout and opens exercise creation directly when
+the library is empty. Active practice and workout resumption take priority.
+
 ## 29 December 2026 — muscle mass 1.5.26 (148)
 
 The Body Weight screen uses a segmented control to switch the same time

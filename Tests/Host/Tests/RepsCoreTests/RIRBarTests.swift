@@ -33,7 +33,7 @@ final class RIRBarTests: XCTestCase, @unchecked Sendable {
   }
 
   func testBarIsEnabledForOneExerciseAndRecordedLoadStaysFrozen() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let date = try XCTUnwrap(TrainingAnalytics.date(for: "2026-12-05"))
     let now = Int(date.timeIntervalSince1970 * 1000)
     let snapshot = try await repo.snapshot()
@@ -99,7 +99,7 @@ final class RIRBarTests: XCTestCase, @unchecked Sendable {
   }
 
   func testBarWeightAndRIRSurviveBackupAndCSVRoundTrip() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     try await repo.saveBarWeight(grams: 1250)
     let now = 1_791_720_000_000
     let snapshot = try await repo.snapshot()
@@ -124,7 +124,7 @@ final class RIRBarTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(csv.first?.exercises.first?.definition.barEnabled, true)
     let archive = try await repo.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let restored = try RepsRepository(path: ":memory:")
+    let restored = try fixtureRepository(path: ":memory:")
     let preview = try await restored.previewArchiveImport(decoded, now: now)
     try await restored.applyTrainingImport(preview, now: now)
     let restoredSnapshot = try await restored.snapshot()

@@ -5,7 +5,10 @@ public actor RepsRepository {
   let databasePath: String
 
   public init(path: String) throws {
-    let database = try SQLiteDatabase(path: path)
+    try self.init(path: path, database: SQLiteDatabase(path: path))
+  }
+
+  init(path: String, database: sending SQLiteDatabase) throws {
     try TrainingSchema.migrate(database)
     self.database = database
     self.databasePath = path

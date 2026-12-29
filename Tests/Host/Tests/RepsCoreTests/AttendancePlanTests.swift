@@ -5,7 +5,7 @@ import XCTest
 
 extension WorkoutTests {
   func testInlineLoggingIsAtomic() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let session = try await start(repo)
     let exercise = try XCTUnwrap(session.currentExercise)
     func log(_ number: Int, _ variant: String) async throws {
@@ -49,7 +49,7 @@ extension WorkoutTests {
   func testOldPlanMigrationAndBackup() async throws {
     let file = path()
     let db = try SQLiteDatabase(path: file)
-    try TrainingSchema.migrate(db)
+    try installWorkoutFixture(db)
     try db.execute("INSERT INTO schedules VALUES('fri','Friday',5,1,NULL)")
     try db.execute(
       "INSERT INTO workouts VALUES('a','pull-abs','Sunday','2025-01-05',1,2,'completed',90)")
@@ -61,7 +61,7 @@ extension WorkoutTests {
         "mask"), 64)
     try db.execute("DELETE FROM workouts")
     try db.execute("DELETE FROM schedules WHERE id='fri'")
-    let repo = try RepsRepository(path: file)
+    let repo = try fixtureRepository(path: file)
     let snapshot = try await repo.snapshot()
     let archive = try await repo.exportTraining(now: WorkoutClock.now)
     let decoded = try TrainingArchive.decode(archive.encoded())
@@ -71,7 +71,7 @@ extension WorkoutTests {
 
 extension WorkoutTests {
   func testCustomWarmUpCountIsFrozen() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     do {
       _ = try await repo.startWorkout(
         scheduleID: "pull-abs", now: now, calendar: calendar, includeSupport: true, warmUpSets: 3)
@@ -87,7 +87,7 @@ extension WorkoutTests {
   }
 
   func testScheduleChangesAndRestore() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let key = WorkoutClock.dayKey(WorkoutClock.now)
     let schedule = TrainingSchedule(
       id: "friday", name: "Friday", weekday: 5, isEnabled: true, reminderMinutes: nil,
@@ -108,7 +108,7 @@ extension WorkoutTests {
     legacy.version = 14
     legacy.contents.configuration.attendancePlan = nil
     let decoded = try TrainingArchive.decode(JSONEncoder().encode(legacy))
-    XCTAssertEqual(decoded.version, 16)
+    XCTAssertEqual(decoded.version, 17)
     XCTAssertNil(decoded.contents.configuration.attendancePlan)
   }
 }

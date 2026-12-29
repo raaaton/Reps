@@ -36,11 +36,11 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   {
     let path = file()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let before = try await repository.snapshot()
     let input = draft()
     try await repository.addHistoricalWorkout(input, now: now, calendar: calendar)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let overview = try await reopened.workoutOverview(now: now)
     XCTAssertNil(overview.active)
     XCTAssertEqual(overview.history.count, 1)
@@ -67,7 +67,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
 
   func testManualEntryAndDeletionLeaveActiveWorkoutUntouchedAndRetryDoesNotDuplicate() async throws
   {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let active = try await repository.startWorkout(
       scheduleID: "pull-abs", now: now, calendar: calendar)
     let input = draft()
@@ -88,7 +88,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidManualValuesCannotCreatePartialHistory() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var cases: [ManualWorkout] = []
     var input = draft()
     input.name = " \n "
@@ -149,7 +149,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   func testManualInsertFailureRollsBackEveryRowAndCanRetry() async throws {
     let path = file()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let database = try SQLiteDatabase(path: path)
     try database.execute(
       "CREATE TRIGGER reject_second BEFORE INSERT ON workout_sets WHEN NEW.number=2 BEGIN SELECT RAISE(ABORT,'test failure'); END"
@@ -172,7 +172,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   func testDeletingCancelledSessionWithRestCascadesOnlyItsRowsAndRollsBackOnFailure() async throws {
     let path = file()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let session = try await repository.startWorkout(
       scheduleID: "pull-abs", now: now, calendar: calendar)
     let exercise = try XCTUnwrap(session.currentExercise)
@@ -215,7 +215,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   {
     let path = file()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let older = draft(time: now - 2 * 86_400_000)
     var newer = draft()
     newer.exercises[1].feelingTenths = 99
@@ -229,7 +229,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
       exerciseID: "chin-ups", excludingWorkoutID: "other")
     XCTAssertEqual(fallback?.feelingTenths, 73)
     try await repository.deleteHistoricalWorkout(id: older.id)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let overview = try await reopened.workoutOverview(now: now)
     XCTAssertTrue(overview.history.isEmpty)
     let none = try await reopened.previousPerformance(
@@ -238,7 +238,7 @@ final class HistoryEditingTests: XCTestCase, @unchecked Sendable {
   }
 
   func testManualEntryTodayDoesNotLockPlanningAndCannotOverwriteLiveSession() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let input = draft(time: now)
     try await repository.addHistoricalWorkout(input, now: now, calendar: calendar)
     let active = try await repository.startWorkout(

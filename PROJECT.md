@@ -1,5 +1,12 @@
 # Reps — Product Specification
 
+## 29 December 2026 — First workout
+
+Start new installations without workouts, exercises, measurements, training
+history or configured equipment. Keep optional built-in skill references.
+Today offers workout creation, equipment setup and import when no plan or
+workout history exists. Never clear existing records on upgrade.
+
 12 December 2026 interface amendment
 
 Today starts the scheduled workout directly with optional preparation.

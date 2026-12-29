@@ -11,7 +11,7 @@ final class BodyWeightReminderTests: XCTestCase, @unchecked Sendable {
   }
   private func date(_ value: String) -> Date { ISO8601DateFormatter().date(from: value)! }
   private func context() async throws -> ReminderContext {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     return ReminderContext(
       training: try await repository.snapshot(),
       preferences: NotificationPreferences(
@@ -85,12 +85,12 @@ final class BodyWeightReminderTests: XCTestCase, @unchecked Sendable {
   func testPreferencesPersistAndMeasuredDaysAreReadWithoutHistoryLoss() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let preferences = NotificationPreferences(
       workoutsEnabled: true, photosEnabled: true, photoMinutes: 377,
       weightEnabled: true, weightWeekday: 6, weightMinutes: 545)
     try await repository.saveNotificationPreferences(preferences)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let context = try await reopened.reminderContext()
     XCTAssertEqual(context.preferences, preferences)
     XCTAssertTrue(context.bodyWeightDays.isEmpty)

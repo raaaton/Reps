@@ -83,6 +83,7 @@ public enum WeightInventory {
     guard (1...1000).contains(maximumObjects) else {
       throw TrainingError.invalid("Choose a maximum from 1 to 1,000 objects.")
     }
+    if backpackGrams == 0 && items.isEmpty { return [.bodyweight] }
     guard backpackGrams > 0 else {
       throw TrainingError.invalid("Enter a positive backpack weight.")
     }
@@ -139,7 +140,7 @@ public enum WeightInventory {
     _ load: AvailableLoad, items: [WeightItem], maximumObjects: Int = 10,
     backpackGrams: Int = 3000, barGrams: Int? = nil
   ) -> Bool {
-    guard (1...1000).contains(maximumObjects), backpackGrams > 0 else { return false }
+    guard (1...1000).contains(maximumObjects), backpackGrams >= 0 else { return false }
     let bag = LoadComponent(id: Self.bag.id, name: Self.bag.name, grams: backpackGrams)
     if load.usesBar {
       guard let barGrams, barGrams > 0, load.grams >= barGrams,
@@ -153,7 +154,7 @@ public enum WeightInventory {
         items: items, maximumObjects: maximumObjects, backpackGrams: backpackGrams)
     }
     if load.grams == 0 { return load.components.isEmpty }
-    guard load.grams >= bag.grams else { return false }
+    guard backpackGrams > 0, load.grams >= bag.grams else { return false }
     var seen = Set<String>()
     var total = 0
     var objects = 0

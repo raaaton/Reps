@@ -36,7 +36,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testStartResumeSnapshotsAndLocalDayValidation() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository)
     XCTAssertEqual(session.phase, .readySet)
     XCTAssertEqual(session.exercises.map(\.definition.id), ["chin-ups", "l-sit"])
@@ -57,7 +57,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCompleteSetsFeelingAndDailyRestartPreserveHistory() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository, sets: 1)
     try await record(repository, session, time: now)
     var current = try await repository.workout(id: session.id)
@@ -127,7 +127,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   func testTimerPauseResumeReopenExpiryAndStaleAction() async throws {
     let file = path()
     defer { try? FileManager.default.removeItem(atPath: file) }
-    let repository = try RepsRepository(path: file)
+    let repository = try fixtureRepository(path: file)
     let session = try await start(repository)
     try await record(repository, session, time: now)
     var current = try await repository.workout(id: session.id)
@@ -136,7 +136,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(rest.remaining(at: now + 22_300), 170_000)
     try await repository.changeRest(id: rest.id, action: .pause, now: now + 22_300)
     try await repository.changeRest(id: rest.id, action: .pause, now: now + 40_000)
-    let reopened = try RepsRepository(path: file)
+    let reopened = try fixtureRepository(path: file)
     current = try await reopened.workout(id: session.id)
     XCTAssertEqual(current.rest?.remaining(at: now + 900_000), 170_000)
     try await reopened.changeRest(id: rest.id, action: .resume, now: now + 900_000)
@@ -157,7 +157,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testDuplicateAndWrongSetActionsCannotAdvanceFlow() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
@@ -189,7 +189,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testSkipAndCancelPreserveSetsAndConfigurationDeletionDoesNotAffectSession() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository)
     try await record(repository, session, time: now)
     let resting = try await repository.workout(id: session.id)
@@ -214,7 +214,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidValuesAndExtremeRestDoNotChangeActiveSet() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
@@ -252,7 +252,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   func testFailureCreatingRestRollsBackRecordedSetAndPreservesStart() async throws {
     let file = path()
     defer { try? FileManager.default.removeItem(atPath: file) }
-    let repository = try RepsRepository(path: file)
+    let repository = try fixtureRepository(path: file)
     let session = try await start(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
@@ -288,7 +288,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
       "INSERT INTO preferences VALUES(1,137)",
       "PRAGMA user_version=1",
     ] { try old.execute(sql) }
-    let upgraded = try RepsRepository(path: file)
+    let upgraded = try fixtureRepository(path: file)
     let snapshot = try await upgraded.snapshot()
     XCTAssertEqual(snapshot.exercises.count, 1)
     XCTAssertEqual(snapshot.exercises.first?.durationSeconds, 42)
@@ -297,12 +297,12 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(snapshot.restSeconds, 137)
     let session = try await upgraded.startWorkout(scheduleID: "mine", now: now, calendar: calendar)
     XCTAssertEqual(session.exercises.first?.definition.name, "Personnel")
-    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 27)
+    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 28)
   }
   func testTimedSetSurvivesReopenAndRejectsClockReversal() async throws {
     let file = path()
     defer { try? FileManager.default.removeItem(atPath: file) }
-    let repository = try RepsRepository(path: file)
+    let repository = try fixtureRepository(path: file)
     let session = try await start(repository, sets: 1)
     try await record(repository, session, time: now)
     var current = try await repository.workout(id: session.id)
@@ -315,7 +315,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
       id: try XCTUnwrap(current.rest?.id), action: .skip, now: now + 13_500)
     try await repository.beginSet(
       workoutID: session.id, exerciseID: timed.id, number: 1, now: now + 14_000)
-    let reopened = try RepsRepository(path: file)
+    let reopened = try fixtureRepository(path: file)
     let restored = try await reopened.workout(id: session.id)
     XCTAssertEqual(restored.phase(at: now + 16_999), .countdown)
     XCTAssertEqual(restored.phase(at: now + 17_000), .activeSet)
@@ -348,7 +348,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   }
 
   func testOldRestActionCannotSkipNewRestAndCancelStopsExpiry() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await start(repository, sets: 3)
     try await record(repository, session, time: now)
     var current = try await repository.workout(id: session.id)
@@ -376,8 +376,8 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   func testConcurrentStartsAcrossConnectionsReturnOneSession() async throws {
     let file = path()
     defer { try? FileManager.default.removeItem(atPath: file) }
-    let first = try RepsRepository(path: file)
-    let second = try RepsRepository(path: file)
+    let first = try fixtureRepository(path: file)
+    let second = try fixtureRepository(path: file)
     let time = now
     let cal = calendar
     async let a = first.startWorkout(scheduleID: "pull-abs", now: time, calendar: cal)
@@ -392,7 +392,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
   func testDatabaseRejectsInvalidSetEvenOutsideRepository() async throws {
     let file = path()
     defer { try? FileManager.default.removeItem(atPath: file) }
-    let repository = try RepsRepository(path: file)
+    let repository = try fixtureRepository(path: file)
     let session = try await start(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     let db = try SQLiteDatabase(path: file)

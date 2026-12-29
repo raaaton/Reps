@@ -4,7 +4,7 @@ import XCTest
 @testable import RepsCore
 
 final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
-  func testVersionThreeMigrationPreservesRecordedLoadAndSeedsOnlyOnce() async throws {
+  func testVersionThreeMigrationPreservesRecordedLoadWithoutPersonalItems() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
     let db = try SQLiteDatabase(path: path)
@@ -24,18 +24,18 @@ final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
     try db.execute("CREATE TABLE preferences(id INTEGER PRIMARY KEY,rest_seconds INTEGER)")
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=3")
-    _ = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 27)
+    _ = try fixtureRepository(path: path)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 28)
     XCTAssertEqual(
       try db.query("SELECT weight_grams FROM workout_sets").first?.integer("weight_grams"), 2375)
-    XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items").first?.integer("n"), 3)
-    try db.execute("DELETE FROM weight_items WHERE id='river-book'")
-    _ = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items").first?.integer("n"), 2)
+    XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items").first?.integer("n"), 0)
+    try db.execute("INSERT INTO weight_items VALUES('item','Item',500,1,1)")
+    _ = try fixtureRepository(path: path)
+    XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items").first?.integer("n"), 1)
   }
 
   func testSeededLoadsAreExactSortedAndBagOccursOnce() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let loads = try WeightInventory.loads(items: snapshot.weightItems)
     XCTAssertEqual(loads.map(\.grams), [0, 3000, 3900, 4500, 5100, 5400, 6000, 6600, 7500])
@@ -64,11 +64,11 @@ final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
   func testInventoryCRUDPersistsAndRejectsInvalidOrTooComplexInputAtomically() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let item = WeightItem(
       id: "custom", name: " Petit livre ", grams: try WorkoutWeight.grams("0,125"), isEnabled: true)
     try await repository.saveWeightItem(item)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.weightItems.first { $0.id == "custom" }?.grams, 125)
     XCTAssertEqual(snapshot.weightItems.first { $0.id == "custom" }?.name, "Petit livre")
@@ -92,7 +92,7 @@ final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
   func testTimedLoadCompositionSurvivesInventoryDeletionAndRelaunch() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let now = 1_791_720_000_000
@@ -108,7 +108,7 @@ final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
       workoutID: session.id, exerciseID: exercise.id, number: 1, weightGrams: load.grams,
       load: load, now: now)
     for item in snapshot.weightItems { try await repository.deleteWeightItem(id: item.id) }
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     try await reopened.finishTimedSet(
       workoutID: session.id, exerciseID: exercise.id, number: 1, now: now + 10_000)
     let saved = try await reopened.workout(id: session.id)

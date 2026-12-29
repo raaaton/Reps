@@ -19,21 +19,21 @@ final class CountdownTests: XCTestCase, @unchecked Sendable {
   func testTimedStartIsPersistedAheadAndDuplicateBeginCannotRestartPreparation() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let session = try await timedSession(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
       workoutID: session.id, exerciseID: exercise.id, number: 1, now: now)
     try await repository.beginSet(
       workoutID: session.id, exerciseID: exercise.id, number: 1, now: now + 1000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let restored = try await reopened.workout(id: session.id)
     XCTAssertEqual(restored.currentExercise?.setStartedAt, now + 3000)
     XCTAssertTrue(try XCTUnwrap(restored.currentExercise).sets.isEmpty)
   }
 
   func testPreparationCannotSavePerformanceAndRecordedDurationExcludesThreeSeconds() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await timedSession(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
@@ -57,7 +57,7 @@ final class CountdownTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(saved.rest?.deadline, now + 13_250 + session.restSeconds * 1000)
   }
   func testCountdownBoundaryAndCancelCanOnlyAffectPendingSet() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let session = try await timedSession(repository)
     let exercise = try XCTUnwrap(session.currentExercise)
     try await repository.beginSet(
@@ -109,7 +109,7 @@ final class CountdownTests: XCTestCase, @unchecked Sendable {
   }
 
   func testRepetitionsStartImmediatelyAndCannotBeResetByCountdownCancel() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let session = try await repository.startWorkout(

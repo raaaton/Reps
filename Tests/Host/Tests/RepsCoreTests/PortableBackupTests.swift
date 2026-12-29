@@ -31,7 +31,7 @@ struct PortableBackupTests {
       VaultEncryptedPhoto(
         id: id, metadata: Data(repeating: 3, count: 32), original: original,
         thumbnail: Data(repeating: 4, count: 32)), dayKey: "2026-11-02", lease: lease)
-    let training = try RepsRepository(path: dir.appendingPathComponent("training").path)
+    let training = try fixtureRepository(path: dir.appendingPathComponent("training").path)
     let snapshot = dir.appendingPathComponent("snapshot").path
     _ = try await training.captureCompleteBackup(
       vaultPath: vault, snapshotPath: snapshot, lease: lease, now: 1_793_606_400_000)
@@ -90,7 +90,7 @@ struct PortableBackupTests {
     let oldID = UUID().uuidString
     try await repo.saveMovement(id: oldID, encrypted: Data(repeating: 2, count: 32), lease: lease)
     let trainingPath = dir.appendingPathComponent("training").path
-    let training = try RepsRepository(path: trainingPath)
+    let training = try fixtureRepository(path: trainingPath)
     let before = try await training.exportTraining(now: 1_793_606_400_000)
     var incoming = before
     incoming.contents.configuration.restSeconds = 90
@@ -156,7 +156,7 @@ struct PortableBackupTests {
       try await vault.initialize(keyID: lease.keyID, verification: Data(repeating: 1, count: 32))
       let id = UUID().uuidString
       try await vault.saveMovement(id: id, encrypted: Data(repeating: 2, count: 32), lease: lease)
-      let training = try RepsRepository(path: tp)
+      let training = try fixtureRepository(path: tp)
       let oldRest = try await training.snapshot().restSeconds
       let process = Process()
       process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -179,7 +179,7 @@ struct PortableBackupTests {
       try process.run()
       process.waitUntilExit()
       #expect(process.terminationStatus == 91)
-      let reopenedTraining = try RepsRepository(path: tp)
+      let reopenedTraining = try fixtureRepository(path: tp)
       let reopenedVault = try VaultRepository(path: vp)
       #expect(try await reopenedTraining.snapshot().restSeconds == oldRest)
       #expect(
@@ -193,7 +193,7 @@ struct PortableBackupTests {
     try await vault.initialize(keyID: lease.keyID, verification: Data(repeating: 1, count: 32))
     let id = UUID().uuidString
     try await vault.saveMovement(id: id, encrypted: Data(repeating: 9, count: 32), lease: lease)
-    let training = try RepsRepository(path: ":memory:")
+    let training = try fixtureRepository(path: ":memory:")
     var archive = try await training.exportTraining(now: 1_793_606_400_000)
     archive.contents.configuration.restSeconds = 90
     let preview = try await training.previewArchiveImport(archive, now: 1_793_606_400_000)
@@ -212,7 +212,7 @@ struct PortableBackupTests {
     try await vault.initialize(keyID: lease.keyID, verification: Data(repeating: 1, count: 32))
     let db = try SQLiteDatabase(path: source)
     try db.execute("DROP TABLE vault_video_chunks")
-    let training = try RepsRepository(path: dir.appendingPathComponent("training.sqlite").path)
+    let training = try fixtureRepository(path: dir.appendingPathComponent("training.sqlite").path)
     do {
       _ = try await training.captureCompleteBackup(
         vaultPath: source, snapshotPath: dir.appendingPathComponent("snapshot.sqlite").path,

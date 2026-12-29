@@ -22,18 +22,18 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testExplicitArchiveWithoutHistorySurvivesRestartAndTransfer() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     let before = try await repo.snapshot()
     let exercise = try XCTUnwrap(before.exercises.first { $0.id == "chin-ups" })
     try await repo.archiveExercise(id: exercise.id)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let saved = try await reopened.snapshot()
     XCTAssertEqual(saved.archivedExercises, [exercise])
     XCTAssertFalse(saved.exercises.contains { $0.id == exercise.id })
     XCTAssertFalse(saved.schedules.contains { $0.exerciseIDs.contains(exercise.id) })
     let archive = try await reopened.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
     let restored = try await target.snapshot()
@@ -48,7 +48,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   }
 
   func testArchivePreservesActiveAndHistoricalSnapshotsAndDisablesEmptySchedule() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let before = try await repo.snapshot()
     var schedule = try XCTUnwrap(before.schedules.first { $0.id == "pull-abs" })
     schedule.exerciseIDs = ["chin-ups"]
@@ -76,7 +76,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testArchiveFailureRollsBackConfigurationAndArchive() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     let before = try await repo.snapshot()
     let db = try SQLiteDatabase(path: path)
     try db.execute(
@@ -91,7 +91,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   }
 
   func testDisabledExerciseIsSeparateFromExplicitArchivesAndStaleSaveIsRefused() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     let exercise = TrainingExercise(
       id: "unused", name: "Unused", tracking: .repetitions, setCount: 2,
       minimumReps: 8, maximumReps: 12, durationSeconds: nil, isEnabled: false)
@@ -112,7 +112,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testSchemaTwentyMigrationAndVersionNineBackupKeepExistingData() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     try await repo.addHistoricalWorkout(
       draft("past", ids: ["chin-ups"]), now: now, calendar: calendar)
     let original = try await repo.exportTraining(now: now)
@@ -127,14 +127,14 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
     let db = try SQLiteDatabase(path: path)
     try db.execute("DROP TABLE archived_exercises")
     try db.execute("PRAGMA user_version=20")
-    let migrated = try RepsRepository(path: path)
+    let migrated = try fixtureRepository(path: path)
     let preserved = try await migrated.exportTraining(now: now)
     XCTAssertEqual(preserved.contents, original.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 27)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 28)
   }
 
   func testTransferRejectsDuplicateOverlappingAndMalformedArchives() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     try await repo.archiveExercise(id: "chin-ups")
     let original = try await repo.exportTraining(now: now)
     let exercise = try XCTUnwrap(original.contents.configuration.archivedExercises.first)
@@ -152,7 +152,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testArchiveLimitRefusesBeforeMakingBackupUnexportable() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     let before = try await repo.snapshot()
     let exercise = try XCTUnwrap(before.exercises.first)
     let db = try SQLiteDatabase(path: path)
@@ -179,7 +179,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   }
 
   func testPurgeRemovesOnlyArchivedPerformanceAndEmptyWorkouts() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     try await repo.addHistoricalWorkout(
       draft("mixed", ids: ["chin-ups", "push-ups"]), now: now, calendar: calendar)
     try await repo.addHistoricalWorkout(
@@ -207,7 +207,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(csv, archive.contents.workouts)
   }
   func testCatalogueAndLiveWorkoutPurgeAreRefused() async throws {
-    let repo = try RepsRepository(path: ":memory:")
+    let repo = try fixtureRepository(path: ":memory:")
     do {
       try await repo.deleteArchivedExercise(id: "chin-ups")
       XCTFail("Catalogue is not an archive")
@@ -224,7 +224,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testPurgeFailureRollsBackOtherRows() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     try await repo.addHistoricalWorkout(
       draft("only", ids: ["chin-ups"]), now: now, calendar: calendar)
     try await repo.archiveExercise(id: "chin-ups")
@@ -246,7 +246,7 @@ final class ArchivedExerciseTests: XCTestCase, @unchecked Sendable {
   func testPurgeCleansHistoricalRestAndGoalReferences() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repo = try RepsRepository(path: path)
+    let repo = try fixtureRepository(path: path)
     try await repo.addHistoricalWorkout(
       draft("mixed", ids: ["chin-ups", "push-ups"]), now: now, calendar: calendar)
     let original = try await repo.workout(id: "mixed")

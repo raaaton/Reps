@@ -1,5 +1,13 @@
 # Optional portable Private Vault backup — 2 November 2026
 
+## 29 December 2026 — Fresh installs 1.5.27 (149)
+
+The historical sample plan and objects are host test fixtures. The release
+check rejects CSV resources. SQLite 28 preserves configured equipment.
+Training archive 17 represents an unconfigured backpack as zero with no
+items. Versions through 16 retain the previous positive weight requirement.
+Import remains explicit and the vault key and storage are unchanged.
+
 ## 29 December 2026 — muscle mass 1.5.26 (148)
 
 The optional muscle percentage stays with its weigh-in in the local

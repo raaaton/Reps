@@ -17,11 +17,11 @@ final class TimedGoalEditingTests: XCTestCase, @unchecked Sendable {
   func testDurationAndUntimedPersistTogetherWithGoalWithoutChangingActiveSnapshot() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let (original, goal) = try await makeGoal(r, seconds: 25)
     let active = try await r.startWorkout(scheduleID: "pull-abs", now: now)
     try await r.saveTimedGoal(goal, original: nil, originalExercise: original)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let first = try await reopened.snapshot()
     XCTAssertEqual(first.exercises.first { $0.id == "l-sit" }?.durationSeconds, 25)
     XCTAssertEqual(first.schedules.first { $0.id == "pull-abs" }?.goals["l-sit"], goal)
@@ -36,7 +36,7 @@ final class TimedGoalEditingTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(final.schedules.first { $0.id == "pull-abs" }?.goals["l-sit"], freeGoal)
   }
   func testStaleExerciseAndInvalidDurationNeverOverwriteCurrentConfiguration() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let (original, goal) = try await makeGoal(r, seconds: 25)
     var renamed = original
     renamed.name = "Renamed"
@@ -67,7 +67,7 @@ final class TimedGoalEditingTests: XCTestCase, @unchecked Sendable {
     } catch {}
   }
   func testStaleGoalRollsBackDurationUpdate() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let (original, goal) = try await makeGoal(r, seconds: 25)
     let current = ExerciseGoal(definition: original, load: .bodyweight, repetitions: nil)
     try await r.saveGoal(current, original: nil)
@@ -82,7 +82,7 @@ final class TimedGoalEditingTests: XCTestCase, @unchecked Sendable {
   func testSQLFailureRollsBackCatalogueAndGoal() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let (original, goal) = try await makeGoal(r, seconds: 25)
     let db = try SQLiteDatabase(path: path)
     try db.execute(

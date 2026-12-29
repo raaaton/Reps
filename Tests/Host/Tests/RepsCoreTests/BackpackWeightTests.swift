@@ -23,11 +23,11 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
   func testDefaultAndEditedBackpackPersistWithoutChangingOtherPreferences() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let before = try await r.snapshot()
     XCTAssertEqual(before.backpackWeightGrams, 3000)
     try await r.saveBackpackWeight(grams: WorkoutWeight.grams("0,725"))
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.snapshot()
     XCTAssertEqual(after.backpackWeightGrams, 725)
     XCTAssertEqual(after.weightItems, before.weightItems)
@@ -40,7 +40,7 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidOrOverflowingBackpackWeightRollsBack() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let before = try await r.snapshot()
     for grams in [0, -1, Int.max] {
       do {
@@ -50,11 +50,12 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
       let after = try await r.snapshot()
       XCTAssertEqual(after, before)
     }
-    XCTAssertThrowsError(try WeightInventory.loads(items: [], backpackGrams: 0))
+    XCTAssertEqual(try WeightInventory.loads(items: [], backpackGrams: 0), [.bodyweight])
+    XCTAssertThrowsError(try WeightInventory.loads(items: before.weightItems, backpackGrams: 0))
   }
 
   func testChangedBackpackRequiresGoalReviewWithoutRewritingTheSavedComposition() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let initial = try await r.snapshot()
     let load = try XCTUnwrap(
       WeightInventory.loads(items: initial.weightItems).first { $0.grams == 3900 })
@@ -77,7 +78,7 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testActiveAndRecordedBackpackSnapshotsSurviveChangingThePreference() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
     schedule.exerciseIDs = ["l-sit"]
@@ -99,12 +100,12 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testJSONRestoreAndCSVKeepBackpackAndLegacyEightDefaultsToThreeKilograms() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.saveBackpackWeight(grams: 750)
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 16)
-    let target = try RepsRepository(path: ":memory:")
+    XCTAssertEqual(decoded.version, 17)
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
     let restored = try await target.snapshot()
@@ -138,14 +139,14 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
   func testMigrationFromNineteenKeepsConfigurationAndDefaultsToThreeKilograms() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let before = try await r.exportTraining(now: now)
     let db = try SQLiteDatabase(path: path)
     try db.execute("ALTER TABLE preferences DROP COLUMN backpack_weight_grams")
     try db.execute("PRAGMA user_version=19")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 27)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 28)
   }
 }

@@ -66,7 +66,7 @@ final class HistoryDecisionTests: XCTestCase, @unchecked Sendable {
   }
 
   func testRenamePreservesExplicitDecisionForNewAssignment() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let original = try await completedWithDecision(r)
     let before = try await goal(r)
     XCTAssertEqual(before?.load.grams, 4500)
@@ -80,7 +80,7 @@ final class HistoryDecisionTests: XCTestCase, @unchecked Sendable {
   }
 
   func testHistoryAddEditDeleteLeaveFutureGoalsUnchanged() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     let before = try await r.snapshot()
     try await r.addHistoricalWorkout(manual("record", reps: 12, at: now), now: now)
@@ -98,7 +98,7 @@ final class HistoryDecisionTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCorrectedPerformanceDropsOldDecisionWithoutRewritingExistingGoal() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let stored = try await completedWithDecision(r)
     let before = try await goal(r)
     var edit = draft(stored)
@@ -116,7 +116,7 @@ extension HistoryDecisionTests {
   func testProgressionCorrectionDropsOldGoalAndDecisionWithoutChangingFutureGoals() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let completed = try await completedWithDecision(repository)
     let exercise = try XCTUnwrap(completed.exercises.first)
     let database = try SQLiteDatabase(path: path)

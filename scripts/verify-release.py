@@ -27,6 +27,8 @@ def main():
                 raise ValueError("Unexpected symbolic link")
             if any(part in {"_CodeSignature", "Documents", "Library", "SC_Info"} for part in path.parts):
                 raise ValueError("Signature or user-data directory in public IPA")
+            if path.suffix.lower() == ".csv":
+                raise ValueError("Unexpected training CSV in public IPA")
             if path.name == "embedded.mobileprovision" or path.suffix.lower() in {".p12", ".p8", ".pem", ".key", ".mobileprovision", ".sqlite", ".db"}:
                 raise ValueError("Provisioning, credentials or database in public IPA")
         with tempfile.TemporaryDirectory(prefix="reps-ipa-verify-") as temporary:

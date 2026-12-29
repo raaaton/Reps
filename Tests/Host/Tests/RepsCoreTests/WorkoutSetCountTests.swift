@@ -22,9 +22,9 @@ final class WorkoutSetCountTests: XCTestCase, @unchecked Sendable {
   func testTuesdayTwoSaturdayFourPersistAndFreezeAtStart() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await configure(r)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let s = try await reopened.snapshot()
     let t = try XCTUnwrap(s.schedules.first { $0.id == "legs" })
     let saturday = try XCTUnwrap(s.schedules.first { $0.id == "push" })
@@ -44,7 +44,7 @@ final class WorkoutSetCountTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidCountsRollBackWholeWorkoutEdit() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     let before = try await r.snapshot()
     for count in [0, -1, 1001] {
@@ -61,7 +61,7 @@ final class WorkoutSetCountTests: XCTestCase, @unchecked Sendable {
   }
 
   func testGoalsUseWorkoutCountAndCompletionSharesLatestExercise() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     let c = try await r.goalContext(exerciseID: "push-ups", scheduleID: "legs")
     var goal = try XCTUnwrap(c.suggestion?.goal)
@@ -97,13 +97,13 @@ final class WorkoutSetCountTests: XCTestCase, @unchecked Sendable {
   }
 
   func testArchiveRoundTripPreservesWorkoutCountsAndGoals() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     let c = try await r.goalContext(exerciseID: "push-ups", scheduleID: "legs")
     try await r.saveGoal(XCTUnwrap(c.suggestion?.goal), original: nil, scheduleID: "legs")
     let archive = try await r.exportTraining(now: tuesday)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: tuesday)
     try await target.applyTrainingImport(preview, now: tuesday)
     let restored = try await target.snapshot()
@@ -119,7 +119,7 @@ extension WorkoutSetCountTests {
   func testMigrationTenCopiesCountsAndGoalsWithoutChangingActiveWorkout() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let before = try await r.snapshot()
     var definition = try XCTUnwrap(before.exercises.first { $0.id == "bulgarians" })
     definition.setCount = 3
@@ -135,7 +135,7 @@ extension WorkoutSetCountTests {
     try db.execute("ALTER TABLE schedule_exercises DROP COLUMN set_count")
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=10")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let migrated = try await reopened.snapshot()
     let legs = try XCTUnwrap(migrated.schedules.first { $0.id == "legs" })
     XCTAssertEqual(migrated.exercises(for: legs).first?.setCount, 3)
@@ -150,7 +150,7 @@ extension WorkoutSetCountTests {
   }
 
   func testLegacyArchiveRestoresAssignmentCountsAndGoals() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var archive = try await r.exportTraining(now: tuesday)
     let exercise = try XCTUnwrap(
       archive.contents.configuration.exercises.first { $0.id == "push-ups" })
@@ -171,7 +171,7 @@ extension WorkoutSetCountTests {
     root["contents"] = contents
     let decoded = try TrainingArchive.decode(
       LegacyTrainingFixture.data(withJSONObject: removingNewTrainingFields(root)))
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: tuesday)
     try await target.applyTrainingImport(preview, now: tuesday)
     let restored = try await target.goalContext(exerciseID: exercise.id, scheduleID: "push")
@@ -180,7 +180,7 @@ extension WorkoutSetCountTests {
   }
 
   func testResizeKeepsExistingTargetsAndRejectsStaleGoalEditor() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     let c = try await r.goalContext(exerciseID: "push-ups", scheduleID: "legs")
     var goal = try XCTUnwrap(c.suggestion?.goal)
@@ -207,7 +207,7 @@ extension WorkoutSetCountTests {
   func testScheduleFailureKeepsCountsAndGoalsAtomically() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await configure(r)
     let c = try await r.goalContext(exerciseID: "push-ups", scheduleID: "legs")
     try await r.saveGoal(XCTUnwrap(c.suggestion?.goal), original: nil, scheduleID: "legs")
@@ -228,7 +228,7 @@ extension WorkoutSetCountTests {
   }
 
   func testCatalogueEditsAndReorderingNeverChangeWorkoutCounts() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r)
     var s = try await r.snapshot()
     var exercise = try XCTUnwrap(s.exercises.first { $0.id == "push-ups" })
@@ -254,7 +254,7 @@ extension WorkoutSetCountTests {
 
 extension WorkoutSetCountTests {
   func testLegacyDuplicateAssignmentsAreRejectedWithoutTrapping() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var archive = try await r.exportTraining(now: tuesday)
     archive.version = 1
     archive.contents.configuration.schedules[0].exerciseIDs = ["bulgarians", "bulgarians"]
@@ -264,7 +264,7 @@ extension WorkoutSetCountTests {
   func testStaleLegacyGoalRemainsExportableAndIsReconciledOnRestore() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await configure(r)
     let s = try await r.snapshot()
     let definition = try XCTUnwrap(s.exercises.first { $0.id == "push-ups" })
@@ -275,7 +275,7 @@ extension WorkoutSetCountTests {
       [try ExerciseGoal.encode(stale)])
     let archive = try await r.exportTraining(now: tuesday)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let destination = try RepsRepository(path: ":memory:")
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: tuesday)
     try await destination.applyTrainingImport(preview, now: tuesday)
     let context = try await destination.goalContext(exerciseID: "push-ups", scheduleID: "legs")

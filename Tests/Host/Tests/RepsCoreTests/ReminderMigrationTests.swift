@@ -26,8 +26,8 @@ final class ReminderMigrationTests: XCTestCase, @unchecked Sendable {
     try db.execute("CREATE TABLE preferences(id INTEGER PRIMARY KEY,rest_seconds INTEGER)")
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=4")
-    _ = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 27)
+    _ = try fixtureRepository(path: path)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 28)
     let row = try db.query("SELECT * FROM notification_preferences").first
     XCTAssertEqual(try row?.integer("workouts_enabled"), 0)
     XCTAssertEqual(try row?.integer("photos_enabled"), 0)
@@ -35,7 +35,7 @@ final class ReminderMigrationTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(
       try db.query("SELECT * FROM workout_sets").first?.text("load_components"), "captured")
     try db.execute("UPDATE notification_preferences SET photos_enabled=1,photo_minutes=377")
-    _ = try RepsRepository(path: path)
+    _ = try fixtureRepository(path: path)
     XCTAssertEqual(
       try db.query("SELECT photo_minutes FROM notification_preferences").first?.integer(
         "photo_minutes"), 377)

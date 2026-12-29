@@ -100,7 +100,7 @@ final class SessionTrendsTests: XCTestCase, @unchecked Sendable {
       SessionTrends.weights(records: [old, recent], tracking: .repetitions, since: since), [4500])
   }
   func testRepositoryUsesRecordedRestAndDoesNotInventManualRest() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let now = 1_791_720_000_000
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!

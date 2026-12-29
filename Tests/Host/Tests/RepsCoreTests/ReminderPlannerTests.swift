@@ -11,7 +11,7 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
   }
   private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
   private func context() async throws -> ReminderContext {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var schedule = try await repository.snapshot().schedules.first { $0.id == "legs" }!
     schedule.reminderMinutes = 18 * 60 + 17
     try await repository.saveSchedule(schedule)
@@ -20,7 +20,7 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
     return try await repository.reminderContext()
   }
   func testReminderOnlyEditsPreserveWorkoutAndGlobalSwitch() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     var expected = initial
     let index = try XCTUnwrap(expected.schedules.firstIndex { $0.id == "legs" })
@@ -64,7 +64,7 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
     XCTAssertNil(photo.components.timeZone)
   }
   func testStartedDateSuppressesReminderAndDeletionRestoresIt() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     var schedule = try await repository.snapshot().schedules.first { $0.id == "legs" }!
     schedule.reminderMinutes = 18 * 60
     try await repository.saveSchedule(schedule)
@@ -139,7 +139,7 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
   func testPreferencesPersistenceValidationAndAtomicRollback() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let saved = NotificationPreferences(
       workoutsEnabled: true, photosEnabled: true, photoMinutes: 377)
     try await repository.saveNotificationPreferences(saved)
@@ -148,7 +148,7 @@ final class ReminderPlannerTests: XCTestCase, @unchecked Sendable {
         NotificationPreferences(workoutsEnabled: false, photosEnabled: false, photoMinutes: 1440))
       XCTFail("Invalid time saved")
     } catch {}
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let context = try await reopened.reminderContext()
     XCTAssertEqual(context.preferences, saved)
     XCTAssertEqual(context.training.restSeconds, 180)

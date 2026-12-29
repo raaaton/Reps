@@ -58,7 +58,8 @@ struct WeightInventoryView: View {
         Section {
           equipmentButton(
             "Empty Backpack", symbol: "backpack",
-            value: "\(WorkoutLabels.weight(snapshot.backpackWeightGrams)) kg"
+            value: snapshot.backpackWeightGrams == 0
+              ? "Set Weight" : "\(WorkoutLabels.weight(snapshot.backpackWeightGrams)) kg"
           ) { editingBackpack = true }
           equipmentButton(
             "Maximum Objects", symbol: "shippingbox",
@@ -68,7 +69,10 @@ struct WeightInventoryView: View {
           Text("Backpack")
         } footer: {
           Text(
-            "Each load includes the empty backpack. The limit counts individual objects inside it.")
+            snapshot.backpackWeightGrams == 0
+              ? "Set the empty backpack weight before adding items."
+              : "Each load includes the empty backpack. The limit counts individual objects inside it."
+          )
         }
         Section {
           equipmentButton(
@@ -110,6 +114,7 @@ struct WeightInventoryView: View {
           Button("Add Item", systemImage: "plus.circle.fill") {
             editing = WeightItem(id: UUID().uuidString, name: "", grams: 0, isEnabled: true)
           }
+          .disabled(snapshot.backpackWeightGrams == 0)
           ForEach(snapshot.weightItems) { item in
             Button {
               editing = item
@@ -144,7 +149,10 @@ struct WeightInventoryView: View {
       .disabled(busy)
       .sheet(item: $editing) { WeightItemEditor(item: $0) }
       .sheet(isPresented: $editingBackpack) {
-        EquipmentWeightEditor(title: "Backpack", grams: snapshot.backpackWeightGrams) {
+        EquipmentWeightEditor(
+          title: "Backpack",
+          grams: snapshot.backpackWeightGrams == 0 ? nil : snapshot.backpackWeightGrams
+        ) {
           try await store.saveBackpackWeight(grams: $0)
         }
       }

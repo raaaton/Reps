@@ -48,7 +48,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
   func testUpdateAppearsBeforeTransitionAndSurvivesReopenAndCompletion() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let w = try await ready(r)
     let p = try await proposal(r, w)
     XCTAssertEqual(p.suggestion.goal.load.grams, 4500)
@@ -58,7 +58,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
     let observed1 = try await r.snapshot().goals.isEmpty
     XCTAssertTrue(observed1)
     try await r.resolveExerciseLoadGoal(p, update: true, now: now + 2000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let observed2 = try await reopened.goalContext(exerciseID: "chin-ups").adopted?.load.grams
     XCTAssertEqual(observed2, 4500)
     try await finishSecond(reopened, w.id)
@@ -68,7 +68,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(next.currentExercise?.goal?.repetitions, [8])
   }
   func testKeepPreservesExistingGoalThroughCompletion() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await ready(r)
     let context = try await r.goalContext(exerciseID: "chin-ups")
     var original = try XCTUnwrap(context.suggestion?.goal)
@@ -81,7 +81,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(observed3, original)
   }
   func testLastExerciseDecisionIsNotOverwrittenByImmediateCompletion() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await ready(r, single: true)
     let p = try await proposal(r, w, feeling: 95)
     XCTAssertEqual(p.suggestion.reason, .decreaseLoad)
@@ -92,7 +92,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(observed5, 3000)
   }
   func testStaleGoalAndInventoryAndChangedEffortCannotCommit() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await ready(r, single: true)
     let p = try await proposal(r, w)
     var custom = p.suggestion.goal
@@ -116,7 +116,7 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
   func testSQLFailureRollsBackGoalDecisionAndFeeling() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let w = try await ready(r, single: true)
     let p = try await proposal(r, w)
     let db = try SQLiteDatabase(path: path)
@@ -137,26 +137,26 @@ final class WorkoutLoadGoalTests: XCTestCase, @unchecked Sendable {
   func testMigrationEightPreservesActiveResultsAndRestSettings() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let workout = try await ready(r)
     let before = try await r.snapshot()
     let db = try SQLiteDatabase(path: path)
     try db.execute("DROP TABLE workout_goal_decisions")
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=8")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.snapshot()
     let restored = try await reopened.workout(id: workout.id)
     XCTAssertEqual(before, after)
     XCTAssertEqual(restored, workout)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 27)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 28)
     XCTAssertEqual(
       try db.query("SELECT COUNT(*) AS n FROM workout_goal_decisions").first?.integer("n"), 0)
   }
 
   func testExplicitChoicesRemainWhenRestOfWorkoutIsCancelled() async throws {
     for update in [true, false] {
-      let r = try RepsRepository(path: ":memory:")
+      let r = try fixtureRepository(path: ":memory:")
       let w = try await ready(r)
       let decision = try await proposal(r, w)
       try await r.resolveExerciseLoadGoal(decision, update: update, now: now + 2000)

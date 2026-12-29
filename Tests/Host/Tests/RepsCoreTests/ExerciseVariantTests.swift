@@ -7,11 +7,11 @@ final class ExerciseVariantTests: XCTestCase, @unchecked Sendable {
   func testBaseMigrationAndReopeningAreIdempotent() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let before = try await repository.snapshot()
     XCTAssertEqual(before.variants.count, before.exercises.count)
     XCTAssertEqual(Set(before.variants.map(\.id)).count, before.variants.count)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.snapshot()
     XCTAssertEqual(before, after)
     for exercise in before.exercises {
@@ -40,7 +40,7 @@ final class ExerciseVariantTests: XCTestCase, @unchecked Sendable {
   }
 
   func testNamedVariantsKeepIndependentSettingsAndScheduleSetCount() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let initial = try await repository.snapshot()
     let parent = try XCTUnwrap(initial.exercises.first { $0.id == "push-ups" })
     var a = ExerciseVariant.base(for: parent)
@@ -83,7 +83,7 @@ final class ExerciseVariantTests: XCTestCase, @unchecked Sendable {
 
 extension ExerciseVariantTests {
   func testParentRenamePreservesCustomBaseMetadata() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     var parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "push-ups" })
     var base = ExerciseVariant.base(for: parent)

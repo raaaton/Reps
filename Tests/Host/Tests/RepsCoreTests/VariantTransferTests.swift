@@ -5,7 +5,7 @@ import XCTest
 
 final class VariantTransferTests: XCTestCase, @unchecked Sendable {
   func testArchiveAndCSVPreserveVariantsSettingsGoalsAndFrozenNames() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let exercise = try XCTUnwrap(snapshot.exercises.first { $0.id == "push-ups" })
     var variant = ExerciseVariant.base(for: exercise)
@@ -31,7 +31,7 @@ final class VariantTransferTests: XCTestCase, @unchecked Sendable {
     try await repository.saveVariant(variant)
     let archive = try await repository.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
     let restored = try await target.snapshot()
@@ -49,7 +49,7 @@ final class VariantTransferTests: XCTestCase, @unchecked Sendable {
 extension VariantTransferTests {
   func testBaseGoalRemainsIndependentWhenProgramSelectsAnotherVariantAndAfterRestore() async throws
   {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let exercise = try XCTUnwrap(snapshot.exercises.first { $0.id == "push-ups" })
     let baseGoal = ExerciseGoal(
@@ -69,7 +69,7 @@ extension VariantTransferTests {
       exerciseID: exercise.id, scheduleID: "push", variantID: exercise.variantID)
     XCTAssertEqual(selectedBase.adopted, baseGoal)
     let archive = try await repository.exportTraining(now: 1_794_096_000_000)
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(
       TrainingArchive.decode(archive.encoded()), now: archive.createdAt)
     try await target.applyTrainingImport(preview, now: archive.createdAt)

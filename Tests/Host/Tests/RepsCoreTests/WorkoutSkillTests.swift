@@ -28,7 +28,7 @@ final class WorkoutSkillTests: XCTestCase {
     try await r.saveFeeling(workoutID: w.id, exerciseID: e.id, tenths: 70, now: time + 2000)
   }
   func testAfterForceWithoutStretchWaitsForSkills() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .afterForce)
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     try await completeStrength(r, w, at: now)
@@ -43,7 +43,7 @@ final class WorkoutSkillTests: XCTestCase {
     XCTAssertEqual(current.skills?.blocks.first?.state, .skipped)
   }
   func testBeforeForceBlocksStrengthAndKeepsSnapshotAfterArchive() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .beforeForce)
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     XCTAssertEqual(w.phase, .skills)
@@ -62,7 +62,7 @@ final class WorkoutSkillTests: XCTestCase {
     XCTAssertEqual(next.phase, .readySet)
   }
   func testStandaloneAndWorkoutCannotStartTogether() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let assignment = SkillAssignment(skillID: "handstand", stepID: "handstand.supported")
     let p = try await r.startSkillPractice(assignment: assignment, now: now)
     do {
@@ -82,7 +82,7 @@ final class WorkoutSkillTests: XCTestCase {
 
 extension WorkoutSkillTests {
   func testCancellationCannotPrecedeAnAlreadyRecordedSkillEvent() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .beforeForce)
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     let p = try XCTUnwrap(w.currentSkill)
@@ -99,7 +99,7 @@ extension WorkoutSkillTests {
 
 extension WorkoutSkillTests {
   func testSkillCommandCannotPredatePreviousBlockAndBackupRemainsUsable() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .beforeForce)
     var snapshot = try await r.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
@@ -130,7 +130,7 @@ extension WorkoutSkillTests {
     XCTAssertEqual(snapshot.schedules.count, 3)
   }
   func testAfterForceSkillCannotPredateFinalFeeling() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .afterForce)
     let w = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     try await completeStrength(r, w, at: now + 10_000)
@@ -149,7 +149,7 @@ extension WorkoutSkillTests {
 
 extension WorkoutSkillTests {
   func testWarmupAfterSkillsCannotStartBeforeTheLastSkillEvent() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await configure(r, placement: .beforeForce)
     let w = try await r.startWorkout(
       scheduleID: "pull-abs", now: now, calendar: calendar, includeSupport: true)

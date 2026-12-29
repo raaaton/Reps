@@ -52,7 +52,7 @@ private actor ReminderTestTransport: ReminderTransport {
 }
 final class ReminderSyncTests: XCTestCase, @unchecked Sendable {
   func testConcurrentDisableRemovesOldRequestsAndPreservesForeignRequest() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     try await repository.saveNotificationPreferences(NotificationPreferences(photosEnabled: true))
     let source = ReminderSource(try await repository.reminderContext())
     let transport = ReminderTestTransport()
@@ -73,7 +73,7 @@ final class ReminderSyncTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(remaining.map(\.id), ["another.feature"])
   }
   func testDeniedPermissionCancelsManagedOnlyAndFailureIsRetryable() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     try await repository.saveNotificationPreferences(NotificationPreferences(photosEnabled: true))
     let context = try await repository.reminderContext()
     let transport = ReminderTestTransport()
@@ -92,7 +92,7 @@ final class ReminderSyncTests: XCTestCase, @unchecked Sendable {
     XCTAssertTrue(pending.isEmpty)
   }
   func testTestNotificationSurvivesReminderSyncAndIsNotCounted() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     try await repository.saveNotificationPreferences(NotificationPreferences(photosEnabled: true))
     let context = try await repository.reminderContext()
     let transport = ReminderTestTransport()

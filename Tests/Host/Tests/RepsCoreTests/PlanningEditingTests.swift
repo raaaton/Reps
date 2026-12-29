@@ -17,9 +17,9 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   func testNewSchedulePersistsWithItsOrderAndCanBeEdited() async throws {
     let path = path()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     try await repository.saveSchedule(newSchedule(), creating: true)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let first = try await reopened.snapshot()
     XCTAssertEqual(first.schedules.count, 4)
     XCTAssertEqual(first.schedules.first?.exerciseIDs, ["l-sit", "push-ups"])
@@ -32,7 +32,7 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCreationCannotOverwriteExistingIDOrOccupyAnExistingDay() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     for day in [1, 3, 4, 5] {
       try await repository.saveSchedule(newSchedule(id: "day-\(day)", day: day), creating: true)
     }
@@ -51,10 +51,10 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   func testDeletingScheduleFreesDayPreservesExercisesAndDoesNotReseed() async throws {
     let path = path()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     try await repository.deleteSchedule(id: "push")
     try await repository.saveSchedule(newSchedule(day: 6), creating: true)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertFalse(snapshot.schedules.contains { $0.id == "push" })
     XCTAssertEqual(snapshot.schedules.first { $0.weekday == 6 }?.id, "new-session")
@@ -68,13 +68,13 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   func testDeletingExerciseRemovesAssignmentsAndDisablesOnlyEmptiedSessions() async throws {
     let path = path()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     try await repository.deleteExercise(id: "push-ups")
     let partial = try await repository.snapshot()
     XCTAssertEqual(partial.schedules.first { $0.id == "push" }?.exerciseIDs, ["pike-push-ups"])
     XCTAssertEqual(partial.schedules.first { $0.id == "push" }?.isEnabled, true)
     try await repository.deleteExercise(id: "bulgarians")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.exercises.count, 3)
     XCTAssertEqual(snapshot.schedules.first { $0.id == "legs" }?.exerciseIDs, [])
@@ -87,7 +87,7 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   func testExerciseDeletionFailureRollsBackAssignmentsAndActivation() async throws {
     let path = path()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     let injection = try SQLiteDatabase(path: path)
     try injection.execute(
@@ -106,11 +106,11 @@ final class PlanningEditingTests: XCTestCase, @unchecked Sendable {
   func testDeletingAllConfigurationDoesNotRestoreDefaultsOnReopen() async throws {
     let path = path()
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let initial = try await repository.snapshot()
     for schedule in initial.schedules { try await repository.deleteSchedule(id: schedule.id) }
     for exercise in initial.exercises { try await repository.deleteExercise(id: exercise.id) }
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let empty = try await reopened.snapshot()
     XCTAssertTrue(empty.schedules.isEmpty)
     XCTAssertTrue(empty.exercises.isEmpty)

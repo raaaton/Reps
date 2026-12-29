@@ -46,6 +46,7 @@ extension RepsRepository {
   }
 
   public func saveBackpackWeight(grams: Int) throws {
+    guard grams > 0 else { throw TrainingError.invalid("Enter a positive backpack weight.") }
     try database.transaction {
       let loads = try WeightInventory.loads(
         items: readWeightItems(),

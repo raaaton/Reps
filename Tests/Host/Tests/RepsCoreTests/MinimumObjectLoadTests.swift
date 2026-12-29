@@ -69,7 +69,7 @@ final class MinimumObjectLoadTests: XCTestCase, @unchecked Sendable {
   }
 
   func testStillFeasibleSavedGoalRemainsUsableWhenANewerCompositionWins() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     for item in snapshot.weightItems { try await r.deleteWeightItem(id: item.id) }
     let books = WeightItem(id: "a-books", name: "Book", grams: 100, isEnabled: true, quantity: 10)
@@ -142,7 +142,7 @@ extension MinimumObjectLoadTests {
   }
 
   func testOldSnapshotsAboveTenObjectsRemainReadableInBackups() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var archive = try await r.exportTraining(now: 1_791_720_000_000)
     let context = try await r.goalContext(exerciseID: "push-ups", scheduleID: "push")
     let old = AvailableLoad(

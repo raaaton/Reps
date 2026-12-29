@@ -6,7 +6,7 @@ import XCTest
 final class HistoricalVariantEditingTests: XCTestCase, @unchecked Sendable {
   let now = 1_794_096_000_000
   func setup() async throws -> (RepsRepository, TrainingExercise, ExerciseVariant, WorkoutSession) {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "l-sit" })
     var variant = ExerciseVariant.base(for: parent)
@@ -149,7 +149,7 @@ extension HistoricalVariantEditingTests {
   func testRetagPreservesOtherExercisesInterruptedSetAndAllRecordedRests() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let snapshot = try await repository.snapshot()
     let parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "l-sit" })
     var variant = ExerciseVariant.base(for: parent)

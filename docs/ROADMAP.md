@@ -1,5 +1,10 @@
 # Reps — jalons natifs
 
+## 29 December 2026 — First workout 1.5.27 (149)
+
+[Fresh installation and first workout](exec-plans/2026-12-29-first-workout.md)
+replaces the prefilled program. Physical onboarding review remains pending.
+
 ## 29 December 2026 — muscle mass 1.5.26 (148)
 
 [Muscle mass](exec-plans/2026-12-29-muscle-mass.md) in Body Weight

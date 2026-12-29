@@ -12,7 +12,7 @@ final class BodyWeightLoadTests: XCTestCase, @unchecked Sendable {
   }
 
   func testHistoricalSetsUseNearestWeighInAndCurrentPercentageAcrossTransfer() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     var exercise = try XCTUnwrap(snapshot.exercises.first { $0.tracking == .repetitions })
     let measurement = BodyWeightMeasurement(id: "latest", dayKey: "2026-10-11", grams: 80_001)
@@ -48,7 +48,7 @@ final class BodyWeightLoadTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(csv.first?.exercises.first?.definition, occurrence.definition)
     let archive = try await repository.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let destination = try RepsRepository(path: ":memory:")
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)
     try await destination.applyTrainingImport(preview, now: now)
     let restored = try await destination.workout(id: workout.id)
@@ -93,7 +93,7 @@ final class BodyWeightLoadTests: XCTestCase, @unchecked Sendable {
 
   func testTimedSetRetryAndCorrectionUseAvailableWeighIns() async throws {
     let start = 1_791_720_000_000
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     var exercise = try XCTUnwrap(snapshot.exercises.first { $0.id == "l-sit" })
     exercise.bodyWeightPercentage = 75
@@ -126,7 +126,7 @@ final class BodyWeightLoadTests: XCTestCase, @unchecked Sendable {
   }
 
   func testExercisePercentageRejectsValuesOutsideRange() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let snapshot = try await repository.snapshot()
     var exercise = try XCTUnwrap(snapshot.exercises.first)
     for invalid in [-1, 101] {

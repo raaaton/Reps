@@ -111,7 +111,7 @@ extension WorkoutSupportTests {
     return finished
   }
   func testGuidedSequenceRequiresWarmupAndRestThenStretchBeforeCompletion() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await guided(r)
     XCTAssertEqual(w.phase(at: now), .support)
     let e = try XCTUnwrap(w.currentExercise)
@@ -125,14 +125,14 @@ extension WorkoutSupportTests {
   func testSupportSurvivesReloadAndRepeatedFinishDoesNotRestartRest() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let w = try await guided(r)
     let step = try XCTUnwrap(w.currentSupport)
     try await r.beginSupport(workoutID: w.id, stepID: step.id, now: now + 1000)
     try await r.finishSupport(workoutID: w.id, stepID: step.id, repetitions: 4, now: now + 2000)
     let before = try await r.workout(id: w.id)
     try await r.finishSupport(workoutID: w.id, stepID: step.id, repetitions: 4, now: now + 3000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.workout(id: w.id)
     XCTAssertEqual(after, before)
     XCTAssertEqual(after.exercises.flatMap(\.sets).count, 0)
@@ -145,7 +145,7 @@ extension WorkoutSupportTests {
     XCTAssertEqual(resumed.rest?.deadline, now + 168_000)
   }
   func testTimedSupportCountdownCancelAndFreeResultsPersist() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await guided(r, timed: true, duration: nil)
     let step = try XCTUnwrap(w.currentSupport)
     XCTAssertNil(step.targetDurationMS)
@@ -169,13 +169,13 @@ extension WorkoutSupportTests {
     XCTAssertEqual(done.support?.steps.first?.durationMS, 12_500)
   }
   func testSupportCSVJSONAndReplacementRoundTripWithoutAffectingWorkSets() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await completeGuided(r)
     let records = try TrainingCSV.decode(TrainingCSV.encode([w]))
     XCTAssertEqual(records, [w])
     let archive = try await r.exportTraining(now: now + 100_000)
     XCTAssertEqual(try TrainingArchive.decode(archive.encoded()), archive)
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewCSVImport(records, now: now + 100_000)
     try await target.applyTrainingImport(preview, now: now + 100_000)
     let imported = try await target.workout(id: w.id)
@@ -186,14 +186,14 @@ extension WorkoutSupportTests {
   func testLegacyCSVAndVersionSevenDataRemainCompatible() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let legacy = try await r.startWorkout(scheduleID: "pull-abs", now: now, calendar: calendar)
     let db = try SQLiteDatabase(path: path)
     try db.execute("DROP TABLE workout_goal_decisions")
     try db.execute("DROP TABLE workout_support")
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=7")
-    let migrated = try RepsRepository(path: path)
+    let migrated = try fixtureRepository(path: path)
     let loaded = try await migrated.workout(id: legacy.id)
     XCTAssertEqual(loaded, legacy)
     XCTAssertNil(loaded.support)
@@ -208,7 +208,7 @@ extension WorkoutSupportTests {
 
 extension WorkoutSupportTests {
   func testFullRestExpiresBeforeFirstWorkSetAndLiveActivityStops() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let initial = try await guided(r)
     var current = initial
     var time = now + 1000
@@ -233,7 +233,7 @@ extension WorkoutSupportTests {
     XCTAssertNil(current.currentSupport)
   }
   func testOnlyOneWarmupForWeightedFirstExerciseAndSnapshotStaysFixed() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     let load = try XCTUnwrap(
       WeightInventory.loads(items: snapshot.weightItems).first { $0.grams > 0 })
@@ -256,7 +256,7 @@ extension WorkoutSupportTests {
     XCTAssertEqual(rested.rest?.remaining(at: now + 2000), 180_000)
   }
   func testCancelledCountdownExportsWithoutInventingACompletedResult() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await guided(r, timed: true, duration: nil)
     let step = try XCTUnwrap(w.currentSupport)
     try await r.beginSupport(workoutID: w.id, stepID: step.id, now: now)
@@ -268,7 +268,7 @@ extension WorkoutSupportTests {
     XCTAssertNil(restored[0].support?.steps.first?.completedAt)
   }
   func testMalformedSupportPayloadAndUnorderedResultsAreRejected() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await completeGuided(r)
     var broken = w
     broken.support?.steps[1].completedAt = now
@@ -290,7 +290,7 @@ extension WorkoutSupportTests {
 
 extension WorkoutSupportTests {
   func testBackwardClockCannotCancelBeforeSavedWarmupOrBreakExports() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let w = try await guided(r)
     let step = try XCTUnwrap(w.currentSupport)
     try await r.beginSupport(workoutID: w.id, stepID: step.id, now: now + 1000)
@@ -312,7 +312,7 @@ extension WorkoutSupportTests {
 extension WorkoutSupportTests {
   func testExerciseGoalChoiceSurvivesStretchCompletionForUpdateAndKeep() async throws {
     for update in [true, false] {
-      let r = try RepsRepository(path: ":memory:")
+      let r = try fixtureRepository(path: ":memory:")
       let original = try await guided(r)
       let (w, time) = try await warm(r, original)
       let exercise = try XCTUnwrap(w.currentExercise)

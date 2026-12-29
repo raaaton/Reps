@@ -33,7 +33,7 @@ final class SkillLifecycleTests: XCTestCase {
     XCTAssertFalse(p.completed(in: skill))
   }
   func testArchiveDeleteAndResetAreDistinctAndPersist() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let skill = SkillCatalogue.definitions[0].duplicated()
     try await r.saveSkill(skill, original: nil)
     var p = SkillProgress(skillID: skill.id, currentStepID: skill.steps[0].id)
@@ -53,7 +53,7 @@ final class SkillLifecycleTests: XCTestCase {
     XCTAssertFalse(deleted.skills.contains { $0.id == skill.id })
   }
   func testAssignmentCreationValidatesIDsAndSurvivesScheduleReopen() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     let skill = snapshot.skills[0]
     let block = try skill.assignment(for: skill.steps[1].id)
@@ -68,7 +68,7 @@ final class SkillLifecycleTests: XCTestCase {
 
 extension SkillLifecycleTests {
   func testTerminalHistoryDeletionAndActiveGuards() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let skill = SkillCatalogue.definitions[0]
     let p = try await r.startSkillPractice(
       assignment: skill.assignment(for: skill.steps[0].id), now: 1000)
@@ -89,10 +89,10 @@ extension SkillLifecycleTests {
   func testPresetPermanentDeletionSurvivesReopen() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await r.archiveSkill(id: "handstand")
     try await r.deleteArchivedSkill(id: "handstand")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertFalse(snapshot.skills.contains { $0.id == "handstand" })
   }
@@ -100,7 +100,7 @@ extension SkillLifecycleTests {
 
 extension SkillLifecycleTests {
   func testMixedPracticeDeletionPreservesStrengthAndArchiveRoundTrip() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let now = 1_791_720_000_000
     let snapshot = try await r.snapshot()
     var schedule = snapshot.schedules.first { $0.id == "pull-abs" }!
@@ -130,7 +130,7 @@ extension SkillLifecycleTests {
   func testBothWorkoutAdditionDraftsPersistWithExactStepAndSettings() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let original = try await r.snapshot()
     var fromDetail = original.schedules[0]
     let handstand = original.skills.first { $0.id == "handstand" }!
@@ -143,7 +143,7 @@ extension SkillLifecycleTests {
     editedBlock.configuration.attemptCount = 7
     settingsDraft.skills.append(editedBlock)
     try await r.saveSchedule(settingsDraft)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let saved = try await reopened.snapshot()
     XCTAssertEqual(saved.schedules.first { $0.id == fromDetail.id }?.skills, [selected])
     XCTAssertEqual(saved.schedules.first { $0.id == settingsDraft.id }?.skills, [editedBlock])
@@ -152,7 +152,7 @@ extension SkillLifecycleTests {
 
 extension SkillLifecycleTests {
   func testResetRewindsFutureBlocksButKeepsVolume() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     let skill = snapshot.skills[0]
     var schedule = snapshot.schedules[0]

@@ -19,12 +19,12 @@ final class SkillPracticeTests: XCTestCase {
   func testPausedFreePracticeSurvivesReopen() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     var p = try await r.startSkillPractice(assignment: assignment(), now: now)
     p = try await action(r, p, .acknowledgePreparation, at: now)
     p = try await action(r, p, .begin, at: now)
     p = try await action(r, p, .pause, at: now + 1000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let loaded = try await reopened.activeSkillPractice()
     XCTAssertEqual(loaded, p)
     p = try await action(reopened, p, .resume, at: now + 3000)
@@ -34,7 +34,7 @@ final class SkillPracticeTests: XCTestCase {
     XCTAssertEqual(p.state, .completed)
   }
   func testReferenceDoesNotAutomaticallyFinishAndActivityIsExclusive() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var p = try await r.startSkillPractice(assignment: assignment(), now: now)
     p = try await action(r, p, .acknowledgePreparation, at: now)
     p = try await action(r, p, .begin, at: now)
@@ -50,7 +50,7 @@ final class SkillPracticeTests: XCTestCase {
     } catch {}
   }
   func testRepeatedCommandDoesNotDuplicateAttemptAndOldRevisionCannotAdvance() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var p = try await r.startSkillPractice(assignment: assignment(.timedHolds), now: now)
     p = try await action(r, p, .acknowledgePreparation, at: now)
     p = try await action(r, p, .beginAttempt, at: now)
@@ -69,7 +69,7 @@ final class SkillPracticeTests: XCTestCase {
     XCTAssertEqual(p.state, .ready)
   }
   func testCancelCountdownRecordsNothingAndRepetitionsUseActualResult() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var p = try await r.startSkillPractice(assignment: assignment(.timedHolds), now: now)
     p = try await action(r, p, .acknowledgePreparation, at: now)
     p = try await action(r, p, .beginAttempt, at: now)
@@ -88,7 +88,7 @@ final class SkillPracticeTests: XCTestCase {
 
 extension SkillPracticeTests {
   func testSkipDeliveredAtExpiredRestStillContinues() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var p = try await r.startSkillPractice(assignment: assignment(.repetitions), now: now)
     p = try await action(r, p, .acknowledgePreparation, at: now)
     p = try await action(r, p, .beginAttempt, at: now)
@@ -100,8 +100,8 @@ extension SkillPracticeTests {
   func testTwoRepositoryConnectionsCannotBothStartAnActivity() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let a = try RepsRepository(path: path)
-    let b = try RepsRepository(path: path)
+    let a = try fixtureRepository(path: path)
+    let b = try fixtureRepository(path: path)
     let block = assignment()
     let time = now
     let count = await withTaskGroup(of: Bool.self) { group in

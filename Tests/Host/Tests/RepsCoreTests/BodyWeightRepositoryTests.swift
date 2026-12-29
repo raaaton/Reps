@@ -30,10 +30,10 @@ final class BodyWeightRepositoryTests: XCTestCase, @unchecked Sendable {
   func testSaveReopenEditAndDelete() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let first = measurement()
     try await r.saveBodyWeight(first, original: nil, now: now, calendar: calendar)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     var records = try await reopened.bodyWeightMeasurements()
     XCTAssertEqual(records, [first])
     let changed = measurement(72_100)
@@ -49,7 +49,7 @@ final class BodyWeightRepositoryTests: XCTestCase, @unchecked Sendable {
     XCTAssertTrue(records.isEmpty)
   }
   func testSameDayCollisionFutureAndStaleEditsLeaveDataUnchanged() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let first = measurement()
     try await r.saveBodyWeight(first, original: nil, now: now, calendar: calendar)
     for invalid in [
@@ -72,7 +72,7 @@ final class BodyWeightRepositoryTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(records, [changed])
   }
   func testDateChangeCollisionDoesNotReplaceAnotherMeasurement() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let first = measurement()
     let second = measurement(73000, day: "2026-10-12", id: "second")
     try await r.saveBodyWeight(first, original: nil, now: now, calendar: calendar)

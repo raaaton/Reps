@@ -33,7 +33,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   func testAcceptedRangeEditUpdatesEveryWorkoutAndPreservesActiveSnapshot() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await assign(r, id: "push-ups", workout: "legs", count: 2)
     _ = try await adopt(r, id: "push-ups", workout: "legs", reps: [8, 12], grams: 3000)
     _ = try await adopt(r, id: "push-ups", workout: "push", reps: [9, 9, 10, 11])
@@ -42,7 +42,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
     exercise.minimumReps = 10
     exercise.maximumReps = 11
     try await r.saveExercise(exercise)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let tuesday = try await reopened.goalContext(exerciseID: "push-ups", scheduleID: "legs")
     let saturday = try await reopened.goalContext(exerciseID: "push-ups", scheduleID: "push")
     XCTAssertTrue(tuesday.isAvailable)
@@ -55,7 +55,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   }
 
   func testTrackingAndDurationChangesAreAcceptedWithoutChoosingTheGoalAgain() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let original = try await adopt(
       r, id: "push-ups", workout: "push", reps: [9, 10, 11, 12], grams: 3000)
     var exercise = original.definition
@@ -82,7 +82,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   }
 
   func testTimedGoalEditAlsoUpdatesOtherWorkoutsWithoutChangingTheirLoadsOrCounts() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await assign(r, id: "l-sit", workout: "legs", count: 2)
     let other = try await adopt(r, id: "l-sit", workout: "legs", grams: 3000)
     let current = try await adopt(r, id: "l-sit", workout: "pull-abs")
@@ -99,7 +99,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   }
 
   func testUnavailableCompositionStillRequiresReviewAfterExerciseEdit() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let goal = try await adopt(r, id: "push-ups", workout: "push", reps: [9, 9, 9, 9], grams: 3900)
     let items = try await r.snapshot().weightItems
     var item = try XCTUnwrap(items.first { $0.id == "river-book" })
@@ -118,7 +118,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   func testGoalWriteFailureRollsBackTheAcceptedExerciseEdit() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let goal = try await adopt(r, id: "push-ups", workout: "push", reps: [9, 9, 9, 9])
     let before = try await r.snapshot()
     let db = try SQLiteDatabase(path: path)
@@ -138,19 +138,19 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   func testMigrationAcceptsPreviouslyChangedExerciseButPreservesActiveWorkout() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let old = try await adopt(r, id: "bulgarians", workout: "legs", reps: [8, 9, 10, 12])
     let active = try await r.startWorkout(scheduleID: "legs", now: now, calendar: calendar)
     let db = try SQLiteDatabase(path: path)
     try db.execute("UPDATE exercises SET minimum_reps=10,maximum_reps=11 WHERE id='bulgarians'")
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=12")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let c = try await reopened.goalContext(exerciseID: "bulgarians", scheduleID: "legs")
     XCTAssertTrue(c.isAvailable)
     XCTAssertEqual(c.adopted?.repetitions, [10, 10, 10, 11])
     XCTAssertEqual(c.adopted?.load, old.load)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 27)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 28)
     let unchanged = try await reopened.workout(id: active.id)
     XCTAssertEqual(unchanged, active)
   }
@@ -158,7 +158,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   func testProgressShowsReviewIfAnyAssignedCompositionIsMissingEvenWithAnotherValidMainGoal()
     async throws
   {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await assign(r, id: "push-ups", workout: "legs", count: 2)
     _ = try await adopt(r, id: "push-ups", workout: "legs", reps: [8, 8], grams: 3900)
     let main = try await adopt(
@@ -186,7 +186,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   func testMigrationWriteFailureKeepsPreviousVersionAndGoal() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let old = try await adopt(r, id: "push-ups", workout: "push", reps: [8, 9, 10, 12])
     let db = try SQLiteDatabase(path: path)
     try db.execute("UPDATE exercises SET minimum_reps=10 WHERE id='push-ups'")
@@ -195,7 +195,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
     try db.execute(
       "CREATE TRIGGER reject_migration BEFORE UPDATE OF goal_payload ON schedule_exercises BEGIN SELECT RAISE(ABORT,'test'); END"
     )
-    XCTAssertThrowsError(try RepsRepository(path: path))
+    XCTAssertThrowsError(try fixtureRepository(path: path))
     XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 12)
     let row = try XCTUnwrap(
       db.query(
@@ -205,7 +205,7 @@ final class GoalReconciliationTests: XCTestCase, @unchecked Sendable {
   }
 
   func testNameOnlyEditPreservesCustomRepetitionsAndDoesNotCreateMissingGoals() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let original = try await adopt(r, id: "push-ups", workout: "push", reps: [20, 19, 18, 17])
     var renamed = original.definition
     renamed.name = "New name"

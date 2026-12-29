@@ -7,7 +7,7 @@ final class LSitVariantMergeTests: XCTestCase, @unchecked Sendable {
   let now = 1_794_096_000_000
   func fixture(path: String = ":memory:", bothAssigned: Bool = false) async throws -> RepsRepository
   {
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let v = TrainingExercise(
       id: "actual-v-uuid", name: "V-sit", tracking: .duration,
       setCount: 4, minimumReps: nil, maximumReps: nil, durationSeconds: 30, isEnabled: true)
@@ -63,7 +63,7 @@ final class LSitVariantMergeTests: XCTestCase, @unchecked Sendable {
     let final = try await repository.snapshot()
     XCTAssertEqual(final, snapshot)
     let archive = try await repository.exportTraining(now: now)
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(
       TrainingArchive.decode(archive.encoded()), now: now)
     try await target.applyTrainingImport(preview, now: now)
@@ -125,7 +125,7 @@ extension LSitVariantMergeTests {
     } catch {}
     let after = try await repository.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
-    let reopened = try RepsRepository(path: recovery)
+    let reopened = try fixtureRepository(path: recovery)
     let recovered = try await reopened.exportTraining(now: now)
     XCTAssertEqual(recovered.contents, before.contents)
   }

@@ -7,12 +7,12 @@ extension WorkoutSupportTests {
   func testStretchingPreferencePersistsAndOnlyChangesNewWorkoutSnapshots() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let initial = try await r.snapshot()
     XCTAssertTrue(initial.stretchingEnabled)
     let original = try await guided(r)
     try await r.saveStretching(enabled: false)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let saved = try await reopened.snapshot()
     XCTAssertFalse(saved.stretchingEnabled)
     let unchanged = try await reopened.workout(id: original.id)
@@ -29,7 +29,7 @@ extension WorkoutSupportTests {
   }
 
   func testStretchingPreferenceAppliesToEverySchedule() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.saveStretching(enabled: false)
     let dates = [("legs", now + 2 * 86_400_000), ("push", now + 6 * 86_400_000), ("pull-abs", now)]
     for (id, date) in dates {
@@ -42,11 +42,11 @@ extension WorkoutSupportTests {
   }
 
   func testStretchingSettingRestoresFromJSONAndCSVPreservesIt() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     try await r.saveStretching(enabled: false)
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let destination = try RepsRepository(path: ":memory:")
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)
     try await destination.applyTrainingImport(preview, now: now)
     let saved = try await destination.snapshot()
@@ -71,14 +71,14 @@ extension WorkoutSupportTests {
   func testStretchingMigrationPreservesConfigurationAndExistingSupport() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     try await r.saveRest(seconds: 137)
     let w = try await guided(r)
     let before = try await r.snapshot()
     let db = try SQLiteDatabase(path: path)
     try db.execute("ALTER TABLE preferences DROP COLUMN stretching_enabled")
     try db.execute("PRAGMA user_version=15")
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let after = try await reopened.snapshot()
     XCTAssertEqual(after, before)
     let active = try await reopened.workout(id: w.id)
@@ -87,7 +87,7 @@ extension WorkoutSupportTests {
 
   // Removing stretches must not let the final warm-up finish the entire workout.
   func testWarmupOnlyWorkoutRequiresWorkingSetsThenFinishesAtFeeling() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let original = try await guided(r)
     var support = try XCTUnwrap(original.support)
     support.steps.removeAll { $0.kind == .stretch }
@@ -113,7 +113,7 @@ extension WorkoutSupportTests {
   }
 
   func testWarmupOnlySupportValidatesWithOneOrTwoSetsButRejectsMissingWarmup() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     var w = try await guided(r)
     var support = try XCTUnwrap(w.support)
     support.steps.removeAll { $0.kind == .stretch }

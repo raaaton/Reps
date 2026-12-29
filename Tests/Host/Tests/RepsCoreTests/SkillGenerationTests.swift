@@ -47,14 +47,14 @@ final class SkillGenerationTests: XCTestCase {
   func testReviewedDraftIsSavedOnceAndSurvivesReopen() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let draft = try SkillGeneration.parse(json)
     try await r.saveSkill(draft, original: nil)
     do {
       try await r.saveSkill(draft, original: nil)
       XCTFail("Duplicate draft saved twice")
     } catch {}
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let snapshot = try await reopened.snapshot()
     XCTAssertEqual(snapshot.skills.filter { $0.id == draft.id }, [draft])
   }

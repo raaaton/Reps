@@ -99,7 +99,7 @@ final class TrainingAnalyticsTests: XCTestCase, @unchecked Sendable {
     XCTAssertNil(manual.totalElapsedMS)
   }
   func testSamplesKeepSetsSeparateAndRejectWrongModeAndCancelledRecords() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let draft = ManualWorkout(
       id: "history", name: "History", performedAt: 1_791_720_000_000,
       exercises: [

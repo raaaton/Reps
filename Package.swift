@@ -19,6 +19,7 @@ let package = Package(
   targets: [
     .target(
       name: "Sport", dependencies: ["RepsCore", "SportLiveSupport"], path: "Sources/Reps",
+      exclude: ["Resources/Reps-demo-2026.csv"],
       resources: [.process("Resources")]
     ),
     .target(

@@ -19,7 +19,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
   func testWeightPersistsAcrossReopenAndDuplicateBeginOrFinishDoesNotChangeSet() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let workout = try await session(repository)
     let exercise = try XCTUnwrap(workout.currentExercise)
     let grams = try WorkoutWeight.grams("2,375")
@@ -27,7 +27,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
       workoutID: workout.id, exerciseID: exercise.id, number: 1, weightGrams: grams, now: now)
     try await repository.beginSet(
       workoutID: workout.id, exerciseID: exercise.id, number: 1, weightGrams: 9000, now: now + 1000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let restored = try await reopened.workout(id: workout.id)
     XCTAssertEqual(restored.currentExercise?.setWeightGrams, 2375)
     XCTAssertEqual(restored.currentExercise?.setStartedAt, now + 3000)
@@ -48,7 +48,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCancelledCountdownClearsWeightAndOldCancelCannotEraseReplacement() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await session(repository)
     let exercise = try XCTUnwrap(workout.currentExercise)
     try await repository.beginSet(
@@ -72,7 +72,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testInvalidWeightOrPrematureFinishCannotStartOrRecordASet() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await session(repository)
     let exercise = try XCTUnwrap(workout.currentExercise)
     do {
@@ -105,7 +105,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
   }
 
   func testCapturedWeightCannotBeOverwrittenBySavingCaller() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let workout = try await session(repository)
     let exercise = try XCTUnwrap(workout.currentExercise)
     try await repository.beginSet(
@@ -140,8 +140,8 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
       "INSERT INTO preferences VALUES(1,180)",
       "PRAGMA user_version=2",
     ] { try old.execute(sql) }
-    let repository = try RepsRepository(path: path)
-    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 27)
+    let repository = try fixtureRepository(path: path)
+    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 28)
     var current = try await repository.workout(id: "active")
     XCTAssertEqual(current.currentExercise?.setStartedAt, now + 7000)
     XCTAssertNil(current.currentExercise?.setWeightGrams)
@@ -154,7 +154,7 @@ final class TimedWeightTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(history.exercises.first?.feelingTenths, 67)
     try await repository.finishTimedSet(
       workoutID: "active", exerciseID: "timed", number: 2, now: now + 10_000)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     try await reopened.finishTimedSet(
       workoutID: "active", exerciseID: "timed", number: 2, now: now + 20_000)
     current = try await reopened.workout(id: "active")

@@ -24,159 +24,10 @@ struct TodayView: View {
 
   var body: some View {
     TrainingContent { snapshot in
-      TimelineView(.periodic(from: .now, by: 60)) { context in
-        let today = context.date
-        let date = selection ?? today
-        List {
-          Section {
-            WorkoutWeek(
-              snapshot: snapshot, today: today, history: store.workouts.history,
-              selection: $selection
-            )
-            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-          }
-          if let practice = store.activeSkillPractice {
-            Section("Practice in Progress") {
-              Button("Resume \(practice.definition.name)", systemImage: "play.fill") {
-                skillPracticeID = practice.id
-              }
-            }
-          }
-          if let active = store.workouts.active {
-            Section("Workout in Progress") {
-              VStack(alignment: .leading, spacing: 4) {
-                Text(active.name).font(TrainingStyle.title)
-                if let practice = active.currentSkill {
-                  Text("Skills · " + (practice.step?.name ?? practice.definition.name))
-                    .foregroundStyle(.secondary)
-                } else if let step = active.currentSupport {
-                  Text("\(step.kind == .warmUp ? "Warm-up" : "Stretch") · \(step.name)")
-                    .foregroundStyle(.secondary)
-                } else if let exercise = active.currentExercise {
-                  Text(exercise.definition.name).foregroundStyle(.secondary)
-                  Text(
-                    "\(exercise.sets.count) of \(exercise.definition.setCount) sets recorded"
-                  )
-                  .font(.subheadline).foregroundStyle(.secondary)
-                }
-              }
-            }
-            Section {
-              Button {
-                route = WorkoutRoute(scheduleID: nil, workoutID: active.id)
-              } label: {
-                Label("Resume Workout", systemImage: "play.fill")
-                  .frame(maxWidth: .infinity)
-              }
-              .trainingAction().controlSize(.large)
-              .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            }
-          }
-          if selection != nil || store.workouts.active != nil || store.activeSkillPractice != nil {
-            DayPreview(
-              snapshot: snapshot, today: today, date: date, history: store.workouts.history)
-          } else {
-            if let schedule = snapshot.schedule(on: context.date) {
-              let assignments = snapshot.workoutAssignments(for: schedule)
-              if let completed = completedWorkout(scheduleID: schedule.id, date: context.date) {
-                Section {
-                  NavigationLink {
-                    WorkoutHistoryDetail(workoutID: completed.id)
-                  } label: {
-                    Label {
-                      VStack(alignment: .leading, spacing: 4) {
-                        Text(completed.name).font(TrainingStyle.title)
-                        Text("Workout complete · \(completed.setCount) sets").font(.subheadline)
-                          .foregroundStyle(.secondary)
-                      }
-                    } icon: {
-                      Image(systemName: "checkmark.circle.fill").font(.title2)
-                    }
-                  }
-                  Button("Start Again", systemImage: "arrow.counterclockwise") {
-                    restartSource = completed
-                  }
-                }
-              } else {
-                Section {
-                  let needsLoad = assignments.contains {
-                    !store.isLoadAvailable(
-                      $0.preparedLoad(in: snapshot, overrides: [:]), for: $0.exercise)
-                  }
-                  VStack(alignment: .leading, spacing: 12) {
-                    Text(context.date, format: .dateTime.weekday(.wide).day().month(.abbreviated))
-                      .trainingHeader()
-                    Text(schedule.name).font(TrainingStyle.title).accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 18) {
-                      Text("\(assignments.count) exercises")
-                      Text("\(assignments.reduce(0){$0 + $1.exercise.setCount}) sets")
-                    }.font(.subheadline.weight(.medium)).monospacedDigit()
-                    if needsLoad {
-                      Label(
-                        "Review unavailable loads before starting",
-                        systemImage: "exclamationmark.triangle"
-                      )
-                      .font(.subheadline)
-                    }
-                    ViewThatFits(in: .horizontal) {
-                      workoutButtons(schedule.id, needsLoad: needsLoad, stacked: false)
-                      workoutButtons(schedule.id, needsLoad: needsLoad, stacked: true)
-                    }.padding(.top, 6).disabled(starting)
-                  }
-                  .environment(\.colorScheme, .dark)
-                  .trainingSpotlight()
-                }
-                Section("Exercises") {
-                  ForEach(assignments) { assignment in
-                    ExerciseGoalRow(
-                      exercise: assignment.exercise, scheduleID: schedule.id,
-                      assignmentID: assignment.assignmentID, showsName: true)
-                  }
-                  RestDurationButton(seconds: snapshot.restSeconds)
-                }
-              }
-            } else {
-              Section {
-                VStack(alignment: .leading, spacing: 6) {
-                  Text("Rest Day").font(TrainingStyle.title)
-                  if let next = (1...7).compactMap({
-                    Calendar.current.date(byAdding: .day, value: $0, to: context.date)
-                  }).compactMap({ snapshot.schedule(on: $0) }).first {
-                    Text("Next · \(next.name) on \(TrainingLabels.weekday(next.weekday))")
-                      .foregroundStyle(.secondary)
-                  } else {
-                    Text("Plan a workout in Program.").foregroundStyle(.secondary)
-                  }
-                }
-                .trainingSpotlight()
-              }
-            }
-          }
-          if selection == nil && store.workouts.active == nil && store.activeSkillPractice == nil {
-            let key = WorkoutClock.dayKey(Int(today.timeIntervalSince1970 * 1000))
-            let primary = snapshot.schedule(on: today).flatMap {
-              completedWorkout(scheduleID: $0.id, date: today)
-            }
-            let others = store.workouts.history.filter {
-              $0.dayKey == key && $0.status == .completed
-                && $0.id != primary?.id
-            }
-            if !others.isEmpty {
-              Section("Other Workouts") {
-                ForEach(others) { result in
-                  NavigationLink {
-                    WorkoutHistoryDetail(workoutID: result.id)
-                  } label: {
-                    LabeledContent(result.name, value: "\(result.setCount) sets")
-                  }
-                }
-              }
-            }
-          }
-        }
-        .trainingList()
-        .contentMargins(.top, 4, for: .scrollContent)
-        .repsAnimation(value: selection)
+      if snapshot.offersFirstWorkout(in: store.workouts), store.activeSkillPractice == nil {
+        FirstWorkoutView(snapshot: snapshot)
+      } else {
+        agenda(snapshot)
       }
     }
     .navigationTitle(
@@ -231,6 +82,163 @@ struct TodayView: View {
       Text("Your previous workout will remain in history. A new workout will be created.")
     }
   }
+  private func agenda(_ snapshot: TrainingSnapshot) -> some View {
+    TimelineView(.periodic(from: .now, by: 60)) { context in
+      let today = context.date
+      let date = selection ?? today
+      List {
+        Section {
+          WorkoutWeek(
+            snapshot: snapshot, today: today, history: store.workouts.history,
+            selection: $selection
+          )
+          .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
+        if let practice = store.activeSkillPractice {
+          Section("Practice in Progress") {
+            Button("Resume \(practice.definition.name)", systemImage: "play.fill") {
+              skillPracticeID = practice.id
+            }
+          }
+        }
+        if let active = store.workouts.active {
+          Section("Workout in Progress") {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(active.name).font(TrainingStyle.title)
+              if let practice = active.currentSkill {
+                Text("Skills · " + (practice.step?.name ?? practice.definition.name))
+                  .foregroundStyle(.secondary)
+              } else if let step = active.currentSupport {
+                Text("\(step.kind == .warmUp ? "Warm-up" : "Stretch") · \(step.name)")
+                  .foregroundStyle(.secondary)
+              } else if let exercise = active.currentExercise {
+                Text(exercise.definition.name).foregroundStyle(.secondary)
+                Text(
+                  "\(exercise.sets.count) of \(exercise.definition.setCount) sets recorded"
+                )
+                .font(.subheadline).foregroundStyle(.secondary)
+              }
+            }
+          }
+          Section {
+            Button {
+              route = WorkoutRoute(scheduleID: nil, workoutID: active.id)
+            } label: {
+              Label("Resume Workout", systemImage: "play.fill")
+                .frame(maxWidth: .infinity)
+            }
+            .trainingAction().controlSize(.large)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+          }
+        }
+        if selection != nil || store.workouts.active != nil || store.activeSkillPractice != nil {
+          DayPreview(
+            snapshot: snapshot, today: today, date: date, history: store.workouts.history)
+        } else {
+          if let schedule = snapshot.schedule(on: context.date) {
+            let assignments = snapshot.workoutAssignments(for: schedule)
+            if let completed = completedWorkout(scheduleID: schedule.id, date: context.date) {
+              Section {
+                NavigationLink {
+                  WorkoutHistoryDetail(workoutID: completed.id)
+                } label: {
+                  Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                      Text(completed.name).font(TrainingStyle.title)
+                      Text("Workout complete · \(completed.setCount) sets").font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
+                  } icon: {
+                    Image(systemName: "checkmark.circle.fill").font(.title2)
+                  }
+                }
+                Button("Start Again", systemImage: "arrow.counterclockwise") {
+                  restartSource = completed
+                }
+              }
+            } else {
+              Section {
+                let needsLoad = assignments.contains {
+                  !store.isLoadAvailable(
+                    $0.preparedLoad(in: snapshot, overrides: [:]), for: $0.exercise)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                  Text(context.date, format: .dateTime.weekday(.wide).day().month(.abbreviated))
+                    .trainingHeader()
+                  Text(schedule.name).font(TrainingStyle.title).accessibilityAddTraits(.isHeader)
+                  HStack(spacing: 18) {
+                    Text("\(assignments.count) exercises")
+                    Text("\(assignments.reduce(0){$0 + $1.exercise.setCount}) sets")
+                  }.font(.subheadline.weight(.medium)).monospacedDigit()
+                  if needsLoad {
+                    Label(
+                      "Review unavailable loads before starting",
+                      systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.subheadline)
+                  }
+                  ViewThatFits(in: .horizontal) {
+                    workoutButtons(schedule.id, needsLoad: needsLoad, stacked: false)
+                    workoutButtons(schedule.id, needsLoad: needsLoad, stacked: true)
+                  }.padding(.top, 6).disabled(starting)
+                }
+                .environment(\.colorScheme, .dark)
+                .trainingSpotlight()
+              }
+              Section("Exercises") {
+                ForEach(assignments) { assignment in
+                  ExerciseGoalRow(
+                    exercise: assignment.exercise, scheduleID: schedule.id,
+                    assignmentID: assignment.assignmentID, showsName: true)
+                }
+                RestDurationButton(seconds: snapshot.restSeconds)
+              }
+            }
+          } else {
+            Section {
+              VStack(alignment: .leading, spacing: 6) {
+                Text("Rest Day").font(TrainingStyle.title)
+                if let next = (1...7).compactMap({
+                  Calendar.current.date(byAdding: .day, value: $0, to: context.date)
+                }).compactMap({ snapshot.schedule(on: $0) }).first {
+                  Text("Next · \(next.name) on \(TrainingLabels.weekday(next.weekday))")
+                    .foregroundStyle(.secondary)
+                } else {
+                  Text("Plan a workout in Program.").foregroundStyle(.secondary)
+                }
+              }
+              .trainingSpotlight()
+            }
+          }
+        }
+        if selection == nil && store.workouts.active == nil && store.activeSkillPractice == nil {
+          let key = WorkoutClock.dayKey(Int(today.timeIntervalSince1970 * 1000))
+          let primary = snapshot.schedule(on: today).flatMap {
+            completedWorkout(scheduleID: $0.id, date: today)
+          }
+          let others = store.workouts.history.filter {
+            $0.dayKey == key && $0.status == .completed
+              && $0.id != primary?.id
+          }
+          if !others.isEmpty {
+            Section("Other Workouts") {
+              ForEach(others) { result in
+                NavigationLink {
+                  WorkoutHistoryDetail(workoutID: result.id)
+                } label: {
+                  LabeledContent(result.name, value: "\(result.setCount) sets")
+                }
+              }
+            }
+          }
+        }
+      }
+      .trainingList()
+      .contentMargins(.top, 4, for: .scrollContent)
+      .repsAnimation(value: selection)
+    }
+  }
+
   private func workoutButtons(_ id: String, needsLoad: Bool, stacked: Bool) -> some View {
     let layout =
       stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))

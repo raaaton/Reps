@@ -15,7 +15,7 @@ final class ProgressionIntegrationTests: XCTestCase, @unchecked Sendable {
   {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let snapshot = try await r.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
     schedule.weekday = 1
@@ -37,7 +37,7 @@ final class ProgressionIntegrationTests: XCTestCase, @unchecked Sendable {
     try await r.beginSet(
       workoutID: w.id, exerciseID: ex.id, number: 2, weightGrams: 3900, load: goal.load,
       now: now + 15000)
-    let other = try RepsRepository(path: path)
+    let other = try fixtureRepository(path: path)
     try await other.correctSet(
       workoutID: w.id, exerciseID: ex.id, original: set, repetitions: nil, durationMS: 12000,
       weightGrams: 3900)
@@ -60,7 +60,7 @@ final class ProgressionIntegrationTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(latest.suggestion?.goal.load.grams, 0)
   }
   func testHistoricalEditAndCatalogueDeletionPreserveFrozenGoal() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let configuration = try await r.snapshot()
     var schedule = try XCTUnwrap(configuration.schedules.first { $0.id == "pull-abs" })
     schedule.weekday = 1
@@ -86,7 +86,7 @@ final class ProgressionIntegrationTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(stored.exercises.first?.definition, original.exercises.first?.definition)
   }
   func testUnavailableGoalBlocksStartAndLeavesNoPartialWorkout() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let configuration = try await r.snapshot()
     var schedule = try XCTUnwrap(configuration.schedules.first { $0.id == "pull-abs" })
     schedule.weekday = 1
@@ -113,7 +113,7 @@ final class ProgressionIntegrationTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(unchanged.adopted, goal)
   }
   func testActiveAttendanceUsesLocalGregorianDateAndCalendarDayAcrossDST() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let configuration = try await r.snapshot()
     var schedule = try XCTUnwrap(configuration.schedules.first { $0.id == "pull-abs" })
     schedule.weekday = 1

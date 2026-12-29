@@ -49,6 +49,12 @@ See the [release notes](https://github.com/raaaton/Reps/releases) for individual
 
 ## Features
 
+### Create your first workout
+
+A fresh installation starts with an empty program and bodyweight only. In **Today**, choose **Create Workout**, name the session, and add your first exercise. The workout defaults to today. You can change the day before saving.
+
+Use **Set Up Equipment** to configure your own backpack or bar, or **Import from Files** to restore a backup. Updating Reps keeps your existing program and history.
+
 ### Plan your week
 
 A workout can include skill practice, a warm-up, working sets, and a stretch. Arrange exercises in the order you want to perform them.

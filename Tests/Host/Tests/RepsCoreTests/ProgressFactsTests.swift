@@ -88,7 +88,7 @@ final class ProgressFactsTests: XCTestCase, @unchecked Sendable {
   func testReportUsesLatestComparablePriorSessionNotIntermediateDifferentRest() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let now = 1_791_720_000_000
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -121,7 +121,7 @@ final class ProgressFactsTests: XCTestCase, @unchecked Sendable {
   func testManualRestIsUnknownAndCannotManufactureComparableProgress() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let now = 1_791_720_000_000
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!

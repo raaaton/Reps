@@ -4,10 +4,10 @@ enum TrainingSchema {
   static func migrate(_ database: SQLiteDatabase) throws {
     try database.transaction {
       let version = try database.query("PRAGMA user_version").first?.integer("user_version") ?? 0
-      guard version <= 27 else { throw TrainingError.newerSchema }
+      guard version <= 28 else { throw TrainingError.newerSchema }
       if version == 0 {
         for statement in statements { try database.execute(statement) }
-        try seed(database)
+        try database.execute("INSERT INTO preferences VALUES(1,180)")
       }
       if version < 2 {
         for statement in WorkoutSchema.statements { try database.execute(statement) }
@@ -26,13 +26,6 @@ enum TrainingSchema {
         try database.execute(
           "CREATE TABLE weight_items(id TEXT PRIMARY KEY,name TEXT NOT NULL CHECK(length(trim(name))>0),grams INTEGER NOT NULL CHECK(grams>0),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)))"
         )
-        for (id, name, grams) in [
-          ("river-book", "La rivière à l’envers", 900), ("cars-book", "1200 voitures", 2100),
-          ("programming-books", "2 livres programmation", 1500),
-        ] {
-          try database.execute(
-            "INSERT INTO weight_items VALUES(?,?,?,1)", [.text(id), .text(name), .integer(grams)])
-        }
         try database.execute("ALTER TABLE workout_sets ADD COLUMN load_components TEXT")
         try database.execute("ALTER TABLE workout_exercises ADD COLUMN set_load_components TEXT")
         try database.execute(
@@ -200,7 +193,7 @@ enum TrainingSchema {
         }
         if !columns.contains("backpack_weight_grams") {
           try database.execute(
-            "ALTER TABLE preferences ADD COLUMN backpack_weight_grams INTEGER NOT NULL DEFAULT 3000 CHECK(backpack_weight_grams>0)"
+            "ALTER TABLE preferences ADD COLUMN backpack_weight_grams INTEGER NOT NULL DEFAULT \(version == 0 ? 0 : 3000) CHECK(backpack_weight_grams>=0)"
           )
         }
         try database.execute("PRAGMA user_version=20")
@@ -255,6 +248,19 @@ enum TrainingSchema {
         try database.execute("PRAGMA user_version=27")
       }
     }
+    if version < 28 {
+      try database.transaction {
+        // Zero means no backpack configured. Preserve every existing positive weight.
+        try database.execute(
+          "ALTER TABLE preferences RENAME COLUMN backpack_weight_grams TO previous_bag_grams")
+        try database.execute(
+          "ALTER TABLE preferences ADD COLUMN backpack_weight_grams INTEGER NOT NULL DEFAULT 0 CHECK(backpack_weight_grams>=0)"
+        )
+        try database.execute("UPDATE preferences SET backpack_weight_grams=previous_bag_grams")
+        try database.execute("ALTER TABLE preferences DROP COLUMN previous_bag_grams")
+        try database.execute("PRAGMA user_version=28")
+      }
+    }
   }
 
   private static func migrateAssignments(_ database: SQLiteDatabase) throws {
@@ -284,7 +290,7 @@ enum TrainingSchema {
     }
   }
 
-  private static let statements = [
+  static let statements = [
     """
     CREATE TABLE exercises(
       id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name))>0),
@@ -319,37 +325,4 @@ enum TrainingSchema {
     )
     """,
   ]
-
-  private static func seed(_ database: SQLiteDatabase) throws {
-    let exercises = [
-      ("bulgarians", "Bulgarians"), ("push-ups", "Push-ups"),
-      ("pike-push-ups", "Pike Push-ups"), ("chin-ups", "Chin-ups"), ("l-sit", "L-sit"),
-    ]
-    for (position, exercise) in exercises.enumerated() {
-      let timed = exercise.0 == "l-sit"
-      try database.execute(
-        "INSERT INTO exercises VALUES(?,?,?,4,?,?,NULL,1,?)",
-        [
-          .text(exercise.0), .text(exercise.1), .text(timed ? "duration" : "repetitions"),
-          timed ? .null : .integer(8), timed ? .null : .integer(12), .integer(position),
-        ]
-      )
-    }
-    let schedules: [(String, String, Int, [String])] = [
-      ("legs", "Legs", 2, ["bulgarians"]),
-      ("push", "Push", 6, ["push-ups", "pike-push-ups"]),
-      ("pull-abs", "Pull + Abs", 7, ["chin-ups", "l-sit"]),
-    ]
-    for schedule in schedules {
-      try database.execute(
-        "INSERT INTO schedules VALUES(?,?,?,1,NULL)",
-        [.text(schedule.0), .text(schedule.1), .integer(schedule.2)])
-      for (position, id) in schedule.3.enumerated() {
-        try database.execute(
-          "INSERT INTO schedule_exercises VALUES(?,?,?)",
-          [.text(schedule.0), .text(id), .integer(position)])
-      }
-    }
-    try database.execute("INSERT INTO preferences VALUES(1,180)")
-  }
 }

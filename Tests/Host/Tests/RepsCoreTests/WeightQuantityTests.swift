@@ -48,10 +48,10 @@ final class WeightQuantityTests: XCTestCase, @unchecked Sendable {
   func testQuantityPersistsAndInvalidUpdateRollsBack() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     var item = WeightItem(id: "books", name: "Books", grams: 100, isEnabled: true, quantity: 10)
     try await r.saveWeightItem(item)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let before = try await reopened.snapshot()
     XCTAssertEqual(before.weightItems.first { $0.id == item.id }?.quantity, 10)
     item.quantity = 0
@@ -72,22 +72,22 @@ final class WeightQuantityTests: XCTestCase, @unchecked Sendable {
   func testVersionSeventeenMigrationDefaultsToOneWithoutChangingGoalsOrHistory() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let r = try RepsRepository(path: path)
+    let r = try fixtureRepository(path: path)
     let before = try await r.exportTraining(now: now)
     let db = try SQLiteDatabase(path: path)
     try db.execute("ALTER TABLE weight_items DROP COLUMN quantity")
     try db.execute("PRAGMA user_version=17")
-    let migrated = try RepsRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 27)
+    let migrated = try fixtureRepository(path: path)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 28)
     let after = try await migrated.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
     XCTAssertTrue(after.contents.configuration.weightItems.allSatisfy { $0.quantity == 1 })
-    _ = try RepsRepository(path: path)
+    _ = try fixtureRepository(path: path)
     XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items")[0].integer("n"), 3)
   }
 
   func testActiveAndRecordedQuantitySnapshotsSurviveInventoryEditAndTransfers() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let snapshot = try await r.snapshot()
     for item in snapshot.weightItems { try await r.deleteWeightItem(id: item.id) }
     var item = WeightItem(id: "books", name: "Book", grams: 100, isEnabled: true, quantity: 10)
@@ -104,7 +104,7 @@ final class WeightQuantityTests: XCTestCase, @unchecked Sendable {
     item.name = "Renamed"
     try await r.saveWeightItem(item)
     let activeArchive = try await r.exportTraining(now: now + 1000)
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(
       TrainingArchive.decode(activeArchive.encoded()), now: now + 1000)
     try await target.applyTrainingImport(preview, now: now + 1000)
@@ -121,7 +121,7 @@ final class WeightQuantityTests: XCTestCase, @unchecked Sendable {
   }
 
   func testLegacyArchiveDefaultsMissingQuantitiesAndRejectsInvalidNewQuantities() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let archive = try await r.exportTraining(now: now)
     var root = try XCTUnwrap(
       JSONSerialization.jsonObject(with: archive.encoded()) as? [String: Any])
@@ -139,7 +139,7 @@ final class WeightQuantityTests: XCTestCase, @unchecked Sendable {
     root["version"] = 6
     let legacy = try TrainingArchive.decode(
       LegacyTrainingFixture.data(withJSONObject: removingNewTrainingFields(root)))
-    XCTAssertEqual(legacy.version, 16)
+    XCTAssertEqual(legacy.version, 17)
     XCTAssertTrue(legacy.contents.configuration.weightItems.allSatisfy { $0.quantity == 1 })
     root["version"] = 7
     for bad: Any in [0, -1, 1001, 1.5, NSNull()] {

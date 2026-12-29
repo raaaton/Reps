@@ -137,7 +137,7 @@ extension TrainingTransfer {
     }
     guard c.exercises.count <= 1000, c.archivedExercises.count <= 1000, c.weightItems.count <= 1000,
       c.schedules.count <= 7,
-      c.restSeconds > 0, (1...1000).contains(c.maximumWeightObjects), c.backpackWeightGrams > 0
+      c.restSeconds > 0, (1...1000).contains(c.maximumWeightObjects), c.backpackWeightGrams >= 0
     else { throw invalid }
     try unique((c.exercises + c.archivedExercises).map(\.id))
     try unique(c.weightItems.map(\.id))

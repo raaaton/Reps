@@ -47,7 +47,7 @@ final class TimedBaselineGoalTests: XCTestCase, @unchecked Sendable {
 
 extension TimedBaselineGoalTests {
   func testTimedTargetsSurviveArchiveRestoreAndCanBeClearedExplicitly() async throws {
-    let r = try RepsRepository(path: ":memory:")
+    let r = try fixtureRepository(path: ":memory:")
     let now = 1_791_892_800_000
     let snapshot = try await r.snapshot()
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "legs" })
@@ -61,8 +61,8 @@ extension TimedBaselineGoalTests {
     try await r.saveGoal(goal, original: nil, scheduleID: "legs")
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 16)
-    let destination = try RepsRepository(path: ":memory:")
+    XCTAssertEqual(decoded.version, 17)
+    let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)
     try await destination.applyTrainingImport(preview, now: now)
     let restored = try await destination.goalContext(exerciseID: "l-sit", scheduleID: "legs")

@@ -7,13 +7,13 @@ final class ExerciseOrderTests: XCTestCase, @unchecked Sendable {
   func testOrderSurvivesRestartAndJSONRestoreWithoutChangingWorkouts() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let now = 1_794_096_000_000
     let active = try await repository.startWorkout(scheduleID: "pull-abs", now: now)
     let before = try await repository.snapshot()
     let ids = before.exercises.map(\.id).reversed().map { $0 }
     try await repository.reorderExercises(ids: ids)
-    let reopened = try RepsRepository(path: path)
+    let reopened = try fixtureRepository(path: path)
     let saved = try await reopened.snapshot()
     XCTAssertEqual(saved.exercises.map(\.id), ids)
     XCTAssertEqual(saved.schedules, before.schedules)
@@ -25,7 +25,7 @@ final class ExerciseOrderTests: XCTestCase, @unchecked Sendable {
     try await reopened.cancelWorkout(id: active.id, now: now + 1000)
     let archive = try await reopened.exportTraining(now: now + 2000)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    let target = try RepsRepository(path: ":memory:")
+    let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now + 2000)
     try await target.applyTrainingImport(preview, now: now + 2000)
     let restored = try await target.snapshot()
@@ -33,7 +33,7 @@ final class ExerciseOrderTests: XCTestCase, @unchecked Sendable {
   }
 
   func testIncompleteDuplicateUnknownAndStaleOrdersAreRejectedAtomically() async throws {
-    let repository = try RepsRepository(path: ":memory:")
+    let repository = try fixtureRepository(path: ":memory:")
     let before = try await repository.snapshot()
     let ids = before.exercises.map(\.id)
     for invalid in [Array(ids.dropLast()), ids + [ids[0]], ["missing"] + Array(ids.dropFirst())] {
@@ -57,7 +57,7 @@ final class ExerciseOrderTests: XCTestCase, @unchecked Sendable {
   func testStorageFailureRollsBackEveryPosition() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
     defer { try? FileManager.default.removeItem(atPath: path) }
-    let repository = try RepsRepository(path: path)
+    let repository = try fixtureRepository(path: path)
     let before = try await repository.snapshot()
     let database = try SQLiteDatabase(path: path)
     try database.execute(
