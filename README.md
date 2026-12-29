@@ -1,4 +1,4 @@
-![Reps barbell icon](docs/images/header.svg)
+![Reps barbell icon](docs/images/header.png)
 
 <p align="center">
   <img alt="release" src="https://img.shields.io/github/v/release/raaaton/Reps" />
