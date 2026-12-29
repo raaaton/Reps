@@ -16,9 +16,9 @@ Built with **SwiftUI**, **SQLite**, and Apple system APIs, Reps works offline wi
 Open **Today** to start the scheduled workout. Use **Program** to plan a session around the equipment you have. In **Progress**, see how your training has changed over time.
 
 <p align="center">
-  <img width="31%" alt="Today showing the Full body workout, exercise targets and rest time" src="docs/images/today.png" />
-  <img width="31%" alt="Program showing the weekly schedule, exercises, skills and equipment" src="docs/images/program.png" />
-  <img width="31%" alt="Progress showing a three-month streak and the attendance calendar" src="docs/images/progress.png" />
+  <img width="31%" alt="Today showing the Full body workout, exercise targets and rest time" src="docs/images/today-iphone.png" />
+  <img width="31%" alt="Program showing the weekly schedule, exercises, skills and equipment" src="docs/images/program-iphone.png" />
+  <img width="31%" alt="Progress showing a three-month streak and the attendance calendar" src="docs/images/progress-iphone.png" />
 </p>
 
 ---
