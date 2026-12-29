@@ -5,6 +5,8 @@ import SwiftUI
 
 struct BodyWeightChart: View {
   let points: [BodyWeightPoint]
+  let metric: BodyWeightMetric
+  private var title: String { metric == .weight ? "Body weight" : "Muscle mass" }
   let period: ChartPeriod
   let ending: Date
   @Binding var selectedID: String?
@@ -25,17 +27,21 @@ struct BodyWeightChart: View {
       }
       ForEach(points) { point in
         if points.count > 1 {
-          LineMark(x: .value("Date", point.date), y: .value("Weight in kilograms", point.kilograms))
-            .interpolationMethod(.linear).lineStyle(
-              StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-            )
-            .foregroundStyle(TrainingStyle.mark).accessibilityHidden(true)
+          LineMark(
+            x: .value("Date", point.date), y: .value("\(title) in kilograms", point.kilograms)
+          )
+          .interpolationMethod(.linear).lineStyle(
+            StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+          )
+          .foregroundStyle(TrainingStyle.mark).accessibilityHidden(true)
         }
-        PointMark(x: .value("Date", point.date), y: .value("Weight in kilograms", point.kilograms))
-          .symbolSize(selectedID == point.id ? 65 : 12)
-          .foregroundStyle(TrainingStyle.mark)
-          .accessibilityLabel(point.date.formatted(.dateTime.day().month(.wide).year()))
-          .accessibilityValue(BodyWeightPresentation.value(point.measurement.grams))
+        PointMark(
+          x: .value("Date", point.date), y: .value("\(title) in kilograms", point.kilograms)
+        )
+        .symbolSize(selectedID == point.id ? 65 : 12)
+        .foregroundStyle(TrainingStyle.mark)
+        .accessibilityLabel(point.date.formatted(.dateTime.day().month(.wide).year()))
+        .accessibilityValue(BodyWeightPresentation.value(point.grams))
       }
     }
     .chartXSelection(
@@ -82,7 +88,7 @@ struct BodyWeightChart: View {
             VStack(alignment: .leading, spacing: 3) {
               Text(selected.date, format: .dateTime.day().month(.abbreviated).year())
                 .font(.caption).foregroundStyle(.secondary)
-              Text(BodyWeightPresentation.value(selected.measurement.grams))
+              Text(BodyWeightPresentation.value(selected.grams))
                 .font(.subheadline.weight(.semibold)).monospacedDigit()
             }
             .padding(10).background(.background, in: RoundedRectangle(cornerRadius: 10))
@@ -93,7 +99,7 @@ struct BodyWeightChart: View {
     }
     .chartLegend(.hidden).frame(height: height)
     .accessibilityLabel(
-      "Body weight over time. Dates on the horizontal axis; kilograms on the vertical axis."
+      "\(title) over time in kilograms"
     )
     .transaction { $0.animation = nil }
   }

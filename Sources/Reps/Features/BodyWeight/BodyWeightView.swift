@@ -3,6 +3,7 @@ import SwiftUI
 
 struct BodyWeightView: View {
   @EnvironmentObject private var store: TrainingStore
+  @State private var metric: BodyWeightMetric = .weight
   @State private var period: ChartPeriod = .threeMonths
   @State private var selectedID: String?
   @Binding var draft: BodyWeightDraft?
@@ -14,14 +15,20 @@ struct BodyWeightView: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       let points = BodyWeightTrend.points(
-        measurements: store.bodyWeights, period: period, ending: context.date)
+        measurements: store.bodyWeights, period: period, ending: context.date, metric: metric)
       List {
-        Section { ChartPeriodPicker(selection: $period) }.listRowBackground(Color.clear)
+        Section {
+          Picker("Measurement", selection: $metric) {
+            Text("Weight").tag(BodyWeightMetric.weight)
+            Text("Muscle Mass").tag(BodyWeightMetric.muscle)
+          }.pickerStyle(.segmented)
+          ChartPeriodPicker(selection: $period)
+        }.listRowBackground(Color.clear)
         if let last = points.last {
           Section {
             VStack(alignment: .leading, spacing: 6) {
-              Text("Latest Weight").trainingHeader()
-              TrainingNumber(value: BodyWeightPresentation.value(last.measurement.grams))
+              Text(metric == .weight ? "Latest Weight" : "Latest Muscle Mass").trainingHeader()
+              TrainingNumber(value: BodyWeightPresentation.value(last.grams))
               Text(last.date, format: .dateTime.day().month(.wide).year())
                 .font(.subheadline).foregroundStyle(.secondary)
               if let delta = BodyWeightTrend.deltaGrams(points: points) {
@@ -31,7 +38,8 @@ struct BodyWeightView: View {
               Text(period.caption).font(.caption).foregroundStyle(.secondary)
             }
             BodyWeightChart(
-              points: points, period: period, ending: context.date, selectedID: $selectedID)
+              points: points, metric: metric, period: period, ending: context.date,
+              selectedID: $selectedID)
             Text(
               "\(points.count) \(points.count == 1 ? "measurement" : "measurements") in this period · kg"
             )
@@ -44,12 +52,16 @@ struct BodyWeightView: View {
         } else {
           Section {
             ContentUnavailableView {
-              Label("No Weight Measurements", systemImage: "chart.xyaxis.line")
+              Label(
+                metric == .weight ? "No Weight Measurements" : "No Muscle Measurements",
+                systemImage: "chart.xyaxis.line")
             } description: {
               Text(
-                store.bodyWeights.isEmpty
-                  ? "Add a measurement to start tracking your body weight."
-                  : "Choose another period or add a measurement.")
+                metric == .muscle
+                  ? "Add a muscle percentage to a new or existing measurement in this period."
+                  : store.bodyWeights.isEmpty
+                    ? "Add a measurement to start tracking your body weight."
+                    : "Choose another period or add a measurement.")
             } actions: {
               Button("Add Body Weight") { draft = BodyWeightDraft(measurement: nil) }
             }
@@ -63,7 +75,18 @@ struct BodyWeightView: View {
                 draft = BodyWeightDraft(measurement: measurement)
               } label: {
                 LabeledContent(WorkoutLabels.day(measurement.dayKey)) {
-                  Text(BodyWeightPresentation.value(measurement.grams)).monospacedDigit()
+                  if metric == .muscle, let percent = measurement.muscleMilliPercent,
+                    let grams = measurement.muscleGrams
+                  {
+                    Text(
+                      "\(BodyWeightPresentation.input(percent))% · \(BodyWeightPresentation.value(grams))"
+                    ).monospacedDigit()
+                  } else if metric == .muscle {
+                    Text("Add %").foregroundStyle(.secondary).accessibilityLabel(
+                      "Add muscle percentage")
+                  } else {
+                    Text(BodyWeightPresentation.value(measurement.grams)).monospacedDigit()
+                  }
                 }.foregroundStyle(.primary).contentShape(Rectangle())
               }
               .buttonStyle(.plain)
@@ -96,6 +119,7 @@ struct BodyWeightView: View {
     .sheet(item: $draft, onDismiss: dismissEditor) {
       BodyWeightEditor(measurement: $0.measurement)
     }
+    .onChange(of: metric) { _, _ in selectedID = nil }
     .onChange(of: period) { _, _ in selectedID = nil }
     .onChange(of: store.bodyWeightEntryRequest) { _, _ in openRequestedEntry() }
     .onChange(of: store.isReady) { _, _ in openRequestedEntry() }

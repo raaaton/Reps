@@ -8,7 +8,8 @@ extension RepsRepository {
 
   func readBodyWeight(_ row: SQLRow) throws -> BodyWeightMeasurement {
     BodyWeightMeasurement(
-      id: try row.text("id"), dayKey: try row.text("day_key"), grams: try row.integer("grams"))
+      id: try row.text("id"), dayKey: try row.text("day_key"), grams: try row.integer("grams"),
+      muscleMilliPercent: try row.optionalInteger("muscle_milli_percent"))
   }
 
   func bodyWeightLoad(percentage: Int?, on dayKey: String) throws -> Int? {
@@ -85,9 +86,12 @@ extension RepsRepository {
       }
       try database.execute(
         original == nil
-          ? "INSERT INTO body_weight_measurements(day_key,grams,id) VALUES(?,?,?)"
-          : "UPDATE body_weight_measurements SET day_key=?,grams=? WHERE id=?",
-        [.text(proposed.dayKey), .integer(proposed.grams), .text(proposed.id)])
+          ? "INSERT INTO body_weight_measurements(day_key,grams,muscle_milli_percent,id) VALUES(?,?,?,?)"
+          : "UPDATE body_weight_measurements SET day_key=?,grams=?,muscle_milli_percent=? WHERE id=?",
+        [
+          .text(proposed.dayKey), .integer(proposed.grams),
+          proposed.muscleMilliPercent.map(SQLValue.integer) ?? .null, .text(proposed.id),
+        ])
     }
   }
 

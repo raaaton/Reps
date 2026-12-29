@@ -1,5 +1,11 @@
 # Optional portable Private Vault backup — 2 November 2026
 
+## 29 December 2026 — muscle mass 1.5.26 (148)
+
+The optional muscle percentage stays with its weigh-in in the local
+training database and training backups, outside the private media vault.
+Training archive v16 accepts this field. Earlier archives remain readable.
+
 ## 12 December 2026 — attendance history
 
 Local training backups now include effective local dates and weekday masks

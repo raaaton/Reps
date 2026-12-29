@@ -109,6 +109,7 @@ Follow built-in roadmaps for **Handstand**, **L-sit**, **Planche**, and **Front 
 - Drag across a chart to inspect individual sessions.
 - Compare repetitions, hold times, volume, and maximum added weight.
 - Track body weight over time and review the measurement associated with a workout.
+- Enter an optional muscle percentage at each weigh-in. Switch to Muscle Mass to chart kilograms over time.
 
 ---
 

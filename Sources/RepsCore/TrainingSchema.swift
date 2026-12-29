@@ -4,7 +4,7 @@ enum TrainingSchema {
   static func migrate(_ database: SQLiteDatabase) throws {
     try database.transaction {
       let version = try database.query("PRAGMA user_version").first?.integer("user_version") ?? 0
-      guard version <= 26 else { throw TrainingError.newerSchema }
+      guard version <= 27 else { throw TrainingError.newerSchema }
       if version == 0 {
         for statement in statements { try database.execute(statement) }
         try seed(database)
@@ -245,6 +245,14 @@ enum TrainingSchema {
           try AttendancePlan.bootstrap(database)
         }
         try database.execute("PRAGMA user_version=26")
+      }
+    }
+    if version < 27 {
+      try database.transaction {
+        try addIntegerColumn(
+          "muscle_milli_percent", constraint: "BETWEEN 1 AND 100000",
+          table: "body_weight_measurements", database: database)
+        try database.execute("PRAGMA user_version=27")
       }
     }
   }

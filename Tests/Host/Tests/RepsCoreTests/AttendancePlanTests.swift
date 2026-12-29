@@ -108,7 +108,7 @@ extension WorkoutTests {
     legacy.version = 14
     legacy.contents.configuration.attendancePlan = nil
     let decoded = try TrainingArchive.decode(JSONEncoder().encode(legacy))
-    XCTAssertEqual(decoded.version, 15)
+    XCTAssertEqual(decoded.version, 16)
     XCTAssertNil(decoded.contents.configuration.attendancePlan)
   }
 }

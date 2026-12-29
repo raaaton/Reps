@@ -1,5 +1,10 @@
 # Reps — jalons natifs
 
+## 29 December 2026 — muscle mass 1.5.26 (148)
+
+[Muscle mass](exec-plans/2026-12-29-muscle-mass.md) in Body Weight
+uses the percentage recorded on each date. Physical review pending.
+
 ## 22 December 2026 — monochrome icon 1.5.25 (147)
 
 Updated the [icon palette](exec-plans/2026-12-22-monochrome-icon.md). No runtime changes.

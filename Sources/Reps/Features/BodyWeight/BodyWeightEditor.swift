@@ -13,15 +13,19 @@ struct BodyWeightEditor: View {
   @State private var original: BodyWeightMeasurement?
   @State private var date: Date
   @State private var weight: String
+  @State private var muscle: String
   @State private var saving = false
   @State private var error: String?
-  @FocusState private var focused: Bool
+  @FocusState private var focused: Field?
+  private enum Field { case weight, muscle }
 
   init(measurement: BodyWeightMeasurement?) {
     initial = measurement
     _original = State(initialValue: measurement)
     _date = State(
       initialValue: measurement.flatMap { TrainingAnalytics.date(for: $0.dayKey) } ?? .now)
+    _muscle = State(
+      initialValue: measurement?.muscleMilliPercent.map(BodyWeightPresentation.input) ?? "")
     _weight = State(initialValue: measurement.map { BodyWeightPresentation.input($0.grams) } ?? "")
   }
   private var dayKey: String { WorkoutClock.dayKey(Int(date.timeIntervalSince1970 * 1000)) }
@@ -29,6 +33,7 @@ struct BodyWeightEditor: View {
     guard !weight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
     do {
       _ = try BodyWeightInput.grams(from: weight)
+      _ = try BodyWeightInput.muscleMilliPercent(from: muscle)
       return nil
     } catch {
       return error.localizedDescription
@@ -41,8 +46,17 @@ struct BodyWeightEditor: View {
           DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
           LabeledContent("Weight (kg)") {
             TextField("Required", text: $weight)
-              .keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused($focused)
+              .keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused(
+                $focused, equals: .weight
+              )
               .accessibilityLabel("Body weight in kilograms")
+          }
+          LabeledContent("Muscle Mass (%)") {
+            TextField("Optional", text: $muscle)
+              .keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused(
+                $focused, equals: .muscle
+              )
+              .accessibilityLabel("Muscle mass percentage")
           }
           if let validation { Text(validation).foregroundStyle(.secondary) }
         } footer: {
@@ -77,7 +91,7 @@ struct BodyWeightEditor: View {
         ToolbarItemGroup(placement: .keyboard) {
           Spacer()
           Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
-            focused = false
+            focused = nil
           }.tint(.white).labelStyle(.iconOnly)
         }
       }
@@ -99,19 +113,21 @@ struct BodyWeightEditor: View {
       matching: store.bodyWeights.first(where: { $0.dayKey == dayKey }))
     original = target.original
     if target.resetsInput {
+      muscle = target.original?.muscleMilliPercent.map(BodyWeightPresentation.input) ?? ""
       weight = target.original.map { BodyWeightPresentation.input($0.grams) } ?? ""
     }
   }
   private func save() {
     guard !saving else { return }
     saving = true
-    focused = false
+    focused = nil
     Task {
       defer { saving = false }
       do {
         let measurement = BodyWeightMeasurement(
           id: original?.id ?? UUID().uuidString, dayKey: dayKey,
-          grams: try BodyWeightInput.grams(from: weight))
+          grams: try BodyWeightInput.grams(from: weight),
+          muscleMilliPercent: try BodyWeightInput.muscleMilliPercent(from: muscle))
         try await store.saveBodyWeight(measurement, original: original)
         RepsHaptics.shared.play(.success)
         dismiss()

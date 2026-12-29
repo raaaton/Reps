@@ -110,8 +110,11 @@ extension RepsRepository {
       try database.execute("DELETE FROM body_weight_measurements")
       for weight in final.bodyWeights {
         try database.execute(
-          "INSERT INTO body_weight_measurements VALUES(?,?,?)",
-          [.text(weight.id), .text(weight.dayKey), .integer(weight.grams)])
+          "INSERT INTO body_weight_measurements(id,day_key,grams,muscle_milli_percent) VALUES(?,?,?,?)",
+          [
+            .text(weight.id), .text(weight.dayKey), .integer(weight.grams),
+            weight.muscleMilliPercent.map(SQLValue.integer) ?? .null,
+          ])
       }
     }
     if !preview.isRestoration {

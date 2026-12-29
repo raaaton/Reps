@@ -1,5 +1,12 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 29 December 2026 — Reps 1.5.26 (148)
+
+Debug and Release passed, including strict lint, 502 XCTest cases (one
+additional device-copy case skipped), 10 Swift Testing cases and 15 metadata
+checks. Verified the unsigned IPA and widget. USB readback matched.
+Signing, installation and physical review remain pending.
+
 ## 22 December 2026 — Reps 1.5.25 (147)
 
 Debug, Release, strict lint, 499 XCTest cases, 10 Swift Testing cases and

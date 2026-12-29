@@ -1,5 +1,12 @@
 # Reps — design et interactions
 
+## 29 December 2026 — muscle mass 1.5.26 (148)
+
+The Body Weight screen uses a segmented control to switch the same time
+range between weight and muscle mass. The percentage is optional. Only
+weigh-ins with a percentage appear on the muscle chart. The list keeps
+all dates editable. Chart selection and VoiceOver use the plotted metric.
+
 ## 22 December 2026 — monochrome icon, build 147
 
 White front plates, silver outer plates and a darker handle keep the three

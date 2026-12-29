@@ -5,7 +5,8 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasAssignments = archiveVersion == 14 || archiveVersion == 15
+    let hasAttendance = archiveVersion == 15 || archiveVersion == 16
+    let hasAssignments = archiveVersion == 14 || hasAttendance
     let hasRIRAndBar = archiveVersion == 13 || hasAssignments
     let hasBodyWeightLoad = archiveVersion == 12 || hasRIRAndBar
     let hasVariants = archiveVersion == 11 || hasBodyWeightLoad
@@ -73,7 +74,7 @@ extension TrainingTransfer {
         + (hasSkills ? ["skills", "skillProgress"] : [])
         + (hasMaximum ? ["maximumWeightObjects"] : [])
         + (hasBackpack ? ["backpackWeightGrams"] : [])
-        + (archiveVersion == 15 ? ["attendancePlan"] : [])
+        + (hasAttendance ? ["attendancePlan"] : [])
         + (hasRIRAndBar ? ["barWeightGrams"] : [])
         + (hasArchives ? ["archivedExercises"] : [])
         + (hasVariants
@@ -141,7 +142,8 @@ extension TrainingTransfer {
       }
     }
     if let weights = contents["bodyWeights"] {
-      for weight in try array(weights) { _ = try object(weight, ["id", "dayKey", "grams"]) }
+      let fields = ["id", "dayKey", "grams"] + (archiveVersion == 16 ? ["muscleMilliPercent"] : [])
+      for weight in try array(weights) { _ = try object(weight, fields) }
     }
     for raw in try array(contents["workouts"]) {
       let w = try object(
