@@ -1,5 +1,11 @@
 # Reps — Product Specification
 
+## 30 December 2026 — Exercise settings 1.5.28 (150)
+
+Each exercise owns one repetition range across its repetition progressions.
+Timed progressions keep their own duration. Rest after a set uses that
+exercise’s override or the workout default, frozen at session start.
+
 ## 29 December 2026 — First workout
 
 Start new installations without workouts, exercises, measurements, training

@@ -1,5 +1,12 @@
 # Reps — design et interactions
 
+## 30 December 2026 — Exercise settings 1.5.28 (150)
+
+Use native numeric fields for the shared range and a Use Default Rest
+toggle with minute and second pickers. Following the Apple HIG guidance
+on pickers, label both units. Reps uses a one-second minimum. Progression
+editing keeps its metric and timed target. Default Rest labels the global control.
+
 ## 29 December 2026 — First workout
 
 Following [Apple’s onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding),

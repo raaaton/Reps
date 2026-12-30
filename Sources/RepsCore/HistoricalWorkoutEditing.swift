@@ -46,7 +46,8 @@ extension RepsRepository {
         return ExercisePerformance(
           workoutID: try row.text("session_id"), workoutName: try row.text("session_name"),
           dayKey: try row.text("day_key"), status: status, exercise: try readExercise(row),
-          restSeconds: try row.text("schedule_id") == "manual" ? nil : row.integer("rest_seconds"))
+          restSeconds: try row.text("schedule_id") == "manual"
+            ? nil : row.optionalInteger("rest_override") ?? row.integer("rest_seconds"))
       }
     }
   }
@@ -152,7 +153,7 @@ extension RepsRepository {
         let exerciseID = prior?.id ?? UUID().uuidString
         let pending = prior.flatMap { entry.preservesDecision(for: $0) ? $0 : nil }
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(definition.setCount),
@@ -166,6 +167,7 @@ extension RepsRepository {
             try WeightInventory.encode(pending?.setComponents), definition.bodyWeightPercentage.sql,
             (prior?.definition ?? definition).barEnabled == true ? .integer(1) : .null,
             WorkoutRIR.rirSQL(entry.feelingTenths), prior?.assignmentID.map(SQLValue.text) ?? .null,
+            (prior?.definition.restOverride).sql,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         if let prior, definition.variantID == prior.definition.variantID, let goal = prior.goal {

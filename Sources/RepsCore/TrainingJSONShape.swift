@@ -5,7 +5,7 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasMuscleMass = archiveVersion == 16 || archiveVersion == 17
+    let hasMuscleMass = archiveVersion == 16 || archiveVersion == 17 || archiveVersion == 18
     let hasAttendance = archiveVersion == 15 || hasMuscleMass
     let hasAssignments = archiveVersion == 14 || hasAttendance
     let hasRIRAndBar = archiveVersion == 13 || hasAssignments
@@ -42,7 +42,7 @@ extension TrainingTransfer {
           "isEnabled",
         ] + (hasVariants ? ["variant"] : [])
           + (hasBodyWeightLoad ? ["bodyWeightPercentage"] : [])
-          + (hasRIRAndBar ? ["barEnabled"] : []))
+          + (hasRIRAndBar ? ["barEnabled"] : []) + (archiveVersion == 18 ? ["restOverride"] : []))
       if let raw = value["variant"], !(raw is NSNull) { try variant(raw) }
     }
     func components(_ raw: Any?) throws {

@@ -1,5 +1,11 @@
 # Reps — jalons natifs
 
+## 30 December 2026 — Exercise settings 1.5.28 (150)
+
+[Exercise settings](exec-plans/2026-12-30-exercise-settings.md) covers
+rest overrides and repetition ranges shared by progressions. Device
+interaction review remains pending.
+
 ## 29 December 2026 — First workout 1.5.27 (149)
 
 [Fresh installation and first workout](exec-plans/2026-12-29-first-workout.md)

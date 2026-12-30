@@ -27,7 +27,7 @@ final class ReminderMigrationTests: XCTestCase, @unchecked Sendable {
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=4")
     _ = try fixtureRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 28)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 29)
     let row = try db.query("SELECT * FROM notification_preferences").first
     XCTAssertEqual(try row?.integer("workouts_enabled"), 0)
     XCTAssertEqual(try row?.integer("photos_enabled"), 0)

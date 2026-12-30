@@ -72,7 +72,7 @@ extension RepsRepository {
         let override = loadOverrides[assignment.assignmentID]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL,?,?)",
           [
             .text(exerciseID), .text(id), .text(exercise.id), .text(exercise.name),
             .text(exercise.tracking.rawValue), .integer(exercise.setCount),
@@ -80,6 +80,7 @@ extension RepsRepository {
             .integer(position), exercise.bodyWeightPercentage.sql,
             exercise.barEnabled == true ? .integer(1) : .null,
             assignment.assignmentID == exercise.id ? .null : .text(assignment.assignmentID),
+            exercise.restOverride.sql,
           ])
         try writeWorkoutVariant(exercise, occurrenceID: exerciseID)
         if var goal = assignment.goal {
@@ -107,7 +108,7 @@ extension RepsRepository {
         if let first = session.exercises.first {
           try writeSupport(
             WorkoutSupport.make(
-              first: first, restSeconds: session.restSeconds,
+              first: first, restSeconds: first.definition.restOverride ?? session.restSeconds,
               stretch: stretch ?? StretchMovement.suggested(firstID: first.definition.id),
               stretchSeconds: stretchSeconds, stretchingEnabled: snapshot.stretchingEnabled,
               warmUpSets: warmUpSets),
@@ -336,7 +337,8 @@ extension RepsRepository {
       "UPDATE workout_exercises SET set_started_at=NULL,set_weight_grams=NULL,set_ended_at=NULL,set_load_components=NULL WHERE id=?",
       [.text(exerciseID)])
     if number < exercise.definition.setCount || workout.exercises.last?.id != exerciseID {
-      let (duration, overflow) = workout.restSeconds.multipliedReportingOverflow(by: 1000)
+      let (duration, overflow) = (exercise.definition.restOverride ?? workout.restSeconds)
+        .multipliedReportingOverflow(by: 1000)
       guard !overflow else { throw TrainingError.invalid("The rest duration is too long.") }
       let deadline = try WorkoutClock.adding(duration, to: completedAt)
       try database.execute(

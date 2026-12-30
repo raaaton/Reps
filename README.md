@@ -38,6 +38,7 @@ Reps was previously called Sport. The original bundle identifiers and backup for
 The latest updates bring a monochrome interface and a layered barbell icon to Reps. The biggest changes are in the steps between opening a workout and finishing a set.
 
 - Start directly from Today or review loads, warm-up, stretching, and rest in **Prepare**.
+- Set one rep range across an exercise’s progressions. Use the default rest or choose a duration for that exercise.
 - Add the same exercise twice with different progressions, set counts, and loads.
 - Log reps in place and use a countdown for timed holds.
 - See the next set during rest and correct the last one without resetting the timer.

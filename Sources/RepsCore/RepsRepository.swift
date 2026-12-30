@@ -154,7 +154,9 @@ public actor RepsRepository {
     }
   }
 
-  public func saveExercise(_ proposed: TrainingExercise, newBarWeight: Int? = nil) throws {
+  public func saveExercise(
+    _ proposed: TrainingExercise, newBarWeight: Int? = nil, repetitionRange: ClosedRange<Int>? = nil
+  ) throws {
     let exercise = try proposed.validated()
     try database.transaction {
       var snapshot = try readSnapshot()
@@ -186,17 +188,18 @@ public actor RepsRepository {
         exercise.maximumReps.map(SQLValue.integer) ?? .null,
         exercise.durationSeconds.map(SQLValue.integer) ?? .null,
         .integer(exercise.isEnabled ? 1 : 0), exercise.bodyWeightPercentage.sql,
-        exercise.barEnabled == true ? .integer(1) : .null, .text(exercise.id),
+        exercise.barEnabled == true ? .integer(1) : .null, exercise.restOverride.sql,
+        .text(exercise.id),
       ]
       if try database.query("SELECT id FROM exercises WHERE id=?", [.text(exercise.id)]).isEmpty {
         try database.execute(
           """
-          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,bar_enabled,id,position)
-          VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
+          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,bar_enabled,rest_override,id,position)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
           """, values)
       } else {
         try database.execute(
-          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=?,bar_enabled=? WHERE id=?",
+          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=?,bar_enabled=?,rest_override=? WHERE id=?",
           values)
       }
       var base =
@@ -208,6 +211,9 @@ public actor RepsRepository {
       base.maximumReps = exercise.maximumReps
       base.durationSeconds = exercise.durationSeconds
       try writeVariant(base)
+      try SharedRepetitions.normalize(
+        database, exerciseID: exercise.id,
+        range: exercise.tracking == .duration ? repetitionRange : nil)
       try GoalReconciliation.update(for: exercise, database: database)
     }
   }

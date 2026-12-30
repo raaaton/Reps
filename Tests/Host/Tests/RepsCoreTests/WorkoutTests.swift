@@ -297,7 +297,7 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(snapshot.restSeconds, 137)
     let session = try await upgraded.startWorkout(scheduleID: "mine", now: now, calendar: calendar)
     XCTAssertEqual(session.exercises.first?.definition.name, "Personnel")
-    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 28)
+    XCTAssertEqual(try old.query("PRAGMA user_version").first?.integer("user_version"), 29)
   }
   func testTimedSetSurvivesReopenAndRejectsClockReversal() async throws {
     let file = path()
@@ -406,4 +406,34 @@ final class WorkoutTests: XCTestCase, @unchecked Sendable {
         [.text(exercise.id), .integer(now)]))
   }
 
+}
+
+extension WorkoutTests {
+  func testExerciseRestSurvivesEditsAndBackup() async throws {
+    let repository = try fixtureRepository(path: ":memory:")
+    let snapshot = try await repository.snapshot()
+    var parent = try XCTUnwrap(snapshot.exercises.first { $0.id == "chin-ups" })
+    parent.restOverride = 0
+    XCTAssertThrowsError(try parent.validated())
+    parent.restOverride = 75
+    try await repository.saveExercise(parent)
+    let session = try await start(repository)
+    XCTAssertEqual(session.currentExercise?.definition.restOverride, 75)
+    XCTAssertNil(session.exercises.last?.definition.restOverride)
+    parent.restOverride = nil
+    try await repository.saveExercise(parent)
+    try await record(repository, session, time: now)
+    let resumed = try await repository.workout(id: session.id)
+    XCTAssertEqual(resumed.rest?.remaining(at: now + 12_300), 75_000)
+    try await repository.cancelWorkout(id: session.id, now: now + 13_000)
+    let archive = try await repository.exportTraining(now: now + 14_000)
+    let decoded = try TrainingArchive.decode(archive.encoded())
+    let restored = try fixtureRepository(path: ":memory:")
+    let preview = try await restored.previewArchiveImport(decoded, now: now + 15_000)
+    try await restored.applyTrainingImport(preview, now: now + 15_000)
+    let past = try await restored.workout(id: session.id)
+    XCTAssertEqual(past.exercises.first?.definition.restOverride, 75)
+    let csv = try TrainingCSV.decode(TrainingCSV.encode([past]))
+    XCTAssertEqual(csv.first?.exercises.first?.definition.restOverride, 75)
+  }
 }

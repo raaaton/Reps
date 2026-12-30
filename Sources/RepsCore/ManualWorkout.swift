@@ -134,7 +134,7 @@ extension RepsRepository {
         let definition = definitions[position]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(entry.sets.count),
@@ -144,7 +144,7 @@ extension RepsRepository {
             .integer(position), WorkoutRIR.legacySQL(entry.feelingTenths),
             definition.bodyWeightPercentage.sql,
             definition.barEnabled == true ? .integer(1) : .null,
-            WorkoutRIR.rirSQL(entry.feelingTenths), .null,
+            WorkoutRIR.rirSQL(entry.feelingTenths), .null, definition.restOverride.sql,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         let bodyWeight = try bodyWeightLoad(

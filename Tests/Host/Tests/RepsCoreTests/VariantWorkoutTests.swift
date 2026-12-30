@@ -52,8 +52,6 @@ final class VariantWorkoutTests: XCTestCase, @unchecked Sendable {
     var variant = ExerciseVariant.base(for: parent)
     variant.id = "hands-high"
     variant.name = "Hands elevated"
-    variant.minimumReps = 3
-    variant.maximumReps = 6
     try await repository.saveVariant(variant)
     let target = variant.applying(to: parent)
     let goal = ExerciseGoal(definition: target, load: .bodyweight, repetitions: [3, 4, 5, 6])

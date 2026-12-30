@@ -105,7 +105,7 @@ private struct WorkoutPreparationView: View {
             WorkoutSupportPreview(
               first: first.exercise, goal: first.goal,
               override: first.preparedLoad(in: snapshot, overrides: overrides),
-              restSeconds: snapshot.restSeconds,
+              restSeconds: first.exercise.restOverride ?? snapshot.restSeconds,
               stretchingEnabled: snapshot.stretchingEnabled,
               stretch: $stretch, stretchSeconds: $stretchSeconds, warmUpSets: $warmUpSets)
           }

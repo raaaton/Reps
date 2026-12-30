@@ -124,8 +124,13 @@ final class TrainingStore: ObservableObject {
     try await commit { try await $0.deleteArchivedExercise(id: id) }
   }
 
-  func saveExercise(_ exercise: TrainingExercise, newBarWeight: Int? = nil) async throws {
-    try await commit { try await $0.saveExercise(exercise, newBarWeight: newBarWeight) }
+  func saveExercise(
+    _ exercise: TrainingExercise, newBarWeight: Int? = nil, repetitionRange: ClosedRange<Int>? = nil
+  ) async throws {
+    try await commit {
+      try await $0.saveExercise(
+        exercise, newBarWeight: newBarWeight, repetitionRange: repetitionRange)
+    }
   }
 
   func reorderExercises(ids: [String]) async throws {

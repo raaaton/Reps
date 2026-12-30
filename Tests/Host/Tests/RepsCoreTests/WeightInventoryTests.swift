@@ -25,7 +25,7 @@ final class WeightInventoryTests: XCTestCase, @unchecked Sendable {
     try db.execute("INSERT INTO preferences VALUES(1,180)")
     try db.execute("PRAGMA user_version=3")
     _ = try fixtureRepository(path: path)
-    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 28)
+    XCTAssertEqual(try db.query("PRAGMA user_version").first?.integer("user_version"), 29)
     XCTAssertEqual(
       try db.query("SELECT weight_grams FROM workout_sets").first?.integer("weight_grams"), 2375)
     XCTAssertEqual(try db.query("SELECT count(*) AS n FROM weight_items").first?.integer("n"), 0)

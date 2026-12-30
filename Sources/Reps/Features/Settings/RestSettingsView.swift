@@ -15,7 +15,7 @@ struct RestDurationButton: View {
           Image(systemName: "chevron.up.chevron.down").font(.caption)
         }
       } label: {
-        Label("Rest Between Sets", systemImage: "timer")
+        Label("Default Rest", systemImage: "timer")
       }
       .frame(minHeight: 44).contentShape(Rectangle())
     }
@@ -116,6 +116,45 @@ struct RestEditor: View {
         try await store.saveRest(seconds: minutes * 60 + seconds)
         dismiss()
       } catch { self.error = error.localizedDescription }
+    }
+  }
+}
+
+struct ExerciseRestFields: View {
+  @Binding var seconds: Int?
+  let defaultSeconds: Int
+
+  var body: some View {
+    Section {
+      Toggle(
+        "Use Default Rest",
+        isOn: Binding(
+          get: { seconds == nil },
+          set: { seconds = $0 ? nil : min(defaultSeconds, 3599) }))
+      if let value = seconds {
+        Picker(
+          "Minutes",
+          selection: Binding(
+            get: { value / 60 },
+            set: { seconds = max(1, $0 * 60 + value % 60) })
+        ) {
+          ForEach(0..<60, id: \.self) { Text("\($0) min").tag($0) }
+        }
+        Picker(
+          "Seconds",
+          selection: Binding(
+            get: { value % 60 },
+            set: { seconds = value / 60 * 60 + $0 })
+        ) {
+          ForEach((value < 60 ? 1 : 0)..<60, id: \.self) { Text("\($0) sec").tag($0) }
+        }
+      }
+    } header: {
+      Text("Rest Between Sets")
+    } footer: {
+      Text(
+        "Default: \(TrainingLabels.rest(defaultSeconds)). Applies to all progressions in future workouts."
+      )
     }
   }
 }

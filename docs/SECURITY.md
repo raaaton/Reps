@@ -1,5 +1,11 @@
 # Optional portable Private Vault backup — 2 November 2026
 
+## 30 December 2026 — Exercise settings 1.5.28 (150)
+
+SQLite 29 adds nullable rest overrides to exercise and workout rows.
+Training JSON 18 and CSV 6 include the override. Earlier versions inherit
+the workout default. No vault, permission or identity changes.
+
 ## 29 December 2026 — Fresh installs 1.5.27 (149)
 
 The historical sample plan and objects are host test fixtures. The release

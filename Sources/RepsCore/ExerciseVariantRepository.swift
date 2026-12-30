@@ -7,7 +7,7 @@ extension RepsRepository {
     }
   }
   public func saveVariant(_ proposed: ExerciseVariant) throws {
-    let variant = try proposed.validated()
+    var variant = try proposed.validated()
     try database.transaction {
       let snapshot = try readSnapshot()
       guard snapshot.exercises.contains(where: { $0.id == variant.exerciseID }),
@@ -16,6 +16,14 @@ extension RepsRepository {
           $0.exerciseID == variant.exerciseID
         }) ?? true
       else { throw TrainingError.invalid("This exercise or progression is no longer available.") }
+      if variant.tracking == .repetitions,
+        let source = snapshot.variants.first(where: {
+          $0.exerciseID == variant.exerciseID && $0.tracking == .repetitions
+        })
+      {
+        variant.minimumReps = source.minimumReps
+        variant.maximumReps = source.maximumReps
+      }
       try writeVariant(variant)
       if variant.isBase {
         try database.execute(
@@ -203,5 +211,34 @@ extension TrainingSnapshot {
       choices.insert(original, at: 0)
     }
     return choices
+  }
+}
+
+enum SharedRepetitions {
+  static func normalize(
+    _ database: SQLiteDatabase, exerciseID: String? = nil, range: ClosedRange<Int>? = nil
+  ) throws {
+    let rows = try database.query(
+      "SELECT payload FROM exercise_variants WHERE (? IS NULL OR exercise_id=?) ORDER BY rowid",
+      [exerciseID.map(SQLValue.text) ?? .null, exerciseID.map(SQLValue.text) ?? .null])
+    let variants = try rows.map {
+      try JSONDecoder().decode(ExerciseVariant.self, from: Data($0.text("payload").utf8))
+    }.filter { $0.tracking == .repetitions }
+    var changed = false
+    for group in Dictionary(grouping: variants, by: \.exerciseID).values {
+      guard let first = group.first(where: \.isBase) ?? group.first else { continue }
+      let minimum = range?.lowerBound ?? first.minimumReps
+      let maximum = range?.upperBound ?? first.maximumReps
+      for var variant in group
+      where variant.minimumReps != minimum || variant.maximumReps != maximum {
+        variant.minimumReps = minimum
+        variant.maximumReps = maximum
+        try database.execute(
+          "UPDATE exercise_variants SET payload=? WHERE id=?",
+          [try ExerciseVariantSchema.encode(variant.validated()), .text(variant.id)])
+        changed = true
+      }
+    }
+    if changed { try GoalReconciliation.updateAll(database) }
   }
 }

@@ -12,8 +12,6 @@ final class VariantIsolationRegressionTests: XCTestCase, @unchecked Sendable {
     var variant = ExerciseVariant.base(for: parent)
     variant.id = "other"
     variant.name = "Other"
-    variant.minimumReps = 1
-    variant.maximumReps = 1
     try await repository.saveVariant(variant)
     var schedule = try XCTUnwrap(snapshot.schedules.first { $0.id == "pull-abs" })
     schedule.exerciseIDs = [parent.id]
@@ -58,7 +56,8 @@ final class VariantIsolationRegressionTests: XCTestCase, @unchecked Sendable {
     try await repository.beginSet(
       workoutID: workout.id, exerciseID: exercise.id, number: 1, now: now)
     try await repository.recordSet(
-      workoutID: workout.id, exerciseID: exercise.id, number: 1, repetitions: 1, weightGrams: 0,
+      workoutID: workout.id, exerciseID: exercise.id, number: 1, repetitions: variant.maximumReps,
+      weightGrams: 0,
       now: now + 1000)
     let decision = try await repository.exerciseLoadGoalDecision(
       workoutID: workout.id, exerciseID: exercise.id, feelingTenths: 50, now: now + 2000)

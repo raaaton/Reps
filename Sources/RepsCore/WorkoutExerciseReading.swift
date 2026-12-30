@@ -16,7 +16,10 @@ extension WorkoutExercise {
       durationSeconds: try row.optionalInteger("duration_seconds"), isEnabled: true,
       bodyWeightPercentage: try row.values["body_weight_percentage"].map { _ in
         try row.optionalInteger("body_weight_percentage")
-      } ?? nil, barEnabled: try row.barEnabled)
+      } ?? nil, barEnabled: try row.barEnabled,
+      restOverride: try row.values["rest_override"].map { _ in
+        try row.optionalInteger("rest_override")
+      } ?? nil)
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='workout_variants'")).isEmpty

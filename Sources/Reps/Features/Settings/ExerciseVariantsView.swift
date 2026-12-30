@@ -83,8 +83,6 @@ struct ExerciseVariantEditor: View {
   @State var variant: ExerciseVariant
   @State private var measure = ""
   @State private var unit = ""
-  @State private var minimum = ""
-  @State private var maximum = ""
   @State private var duration = ""
   @State private var saving = false
   @State private var error: String?
@@ -92,8 +90,6 @@ struct ExerciseVariantEditor: View {
     _variant = State(initialValue: variant)
     _measure = State(initialValue: variant.measure ?? "")
     _unit = State(initialValue: variant.unit ?? "")
-    _minimum = State(initialValue: variant.minimumReps.map(String.init) ?? "8")
-    _maximum = State(initialValue: variant.maximumReps.map(String.init) ?? "12")
     _duration = State(initialValue: variant.durationSeconds.map(String.init) ?? "")
   }
   var body: some View {
@@ -120,8 +116,8 @@ struct ExerciseVariantEditor: View {
           Text("Duration").tag(TrackingMode.duration)
         }
         if variant.tracking == .repetitions {
-          field("Minimum Repetitions", text: $minimum)
-          field("Maximum Repetitions", text: $maximum)
+          Text("Edit the shared repetition range in the exercise settings.").foregroundStyle(
+            .secondary)
         } else {
           field("Seconds per Set", text: $duration)
         }
@@ -158,8 +154,8 @@ struct ExerciseVariantEditor: View {
       var result = variant
       result.measure = try VariantMeasure.parse(measure)
       result.unit = unit
-      result.minimumReps = Int(minimum)
-      result.maximumReps = Int(maximum)
+      result.minimumReps = result.minimumReps ?? 8
+      result.maximumReps = result.maximumReps ?? 12
       let seconds = duration.trimmingCharacters(in: .whitespacesAndNewlines)
       if result.tracking == .duration && !seconds.isEmpty && Int(seconds) == nil {
         throw TrainingError.invalid("Enter a duration in seconds, or leave it blank.")

@@ -11,7 +11,9 @@ public enum ProgressFacts {
   static func comparable(
     current: WorkoutExercise, previous: WorkoutExercise, restSeconds: Int, previousRestSeconds: Int
   ) -> Bool {
-    guard restSeconds == previousRestSeconds,
+    guard
+      (current.definition.restOverride ?? restSeconds)
+        == (previous.definition.restOverride ?? previousRestSeconds),
       current.definition.parentExerciseID == previous.definition.parentExerciseID,
       current.definition.variantID == previous.definition.variantID,
       current.definition.tracking == previous.definition.tracking,

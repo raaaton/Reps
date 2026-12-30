@@ -153,6 +153,19 @@ struct ExerciseEditor: View {
     self.isNew = isNew
   }
 
+  @State private var loadedRange = false
+
+  private var repetitionSource: ExerciseVariant? {
+    guard case .ready(let snapshot) = store.phase else { return nil }
+    return snapshot.variants.first {
+      $0.exerciseID == draft.id && $0.tracking == .repetitions && !$0.isArchived
+    }
+  }
+
+  private var hasRepetitions: Bool {
+    isNew ? draft.tracking == .repetitions : repetitionSource != nil
+  }
+
   var body: some View {
     Form {
       Section {
@@ -214,25 +227,12 @@ struct ExerciseEditor: View {
         }
       }
       if isNew {
-        Section("Base Progression Targets") {
+        Section("Base Progression") {
           Picker("Metric", selection: $draft.tracking) {
             Text("Repetitions").tag(TrackingMode.repetitions)
             Text("Duration").tag(TrackingMode.duration)
           }
-          if draft.tracking == .repetitions {
-            LabeledContent("Minimum Repetitions") {
-              TextField("8", text: $minimum).keyboardType(.numberPad).multilineTextAlignment(
-                .trailing
-              )
-              .accessibilityLabel("Minimum Repetitions")
-            }
-            LabeledContent("Maximum Repetitions") {
-              TextField("12", text: $maximum).keyboardType(.numberPad).multilineTextAlignment(
-                .trailing
-              )
-              .accessibilityLabel("Maximum Repetitions")
-            }
-          } else {
+          if draft.tracking == .duration {
             LabeledContent("Seconds per Set") {
               TextField("Untimed", text: $duration).keyboardType(.numberPad).multilineTextAlignment(
                 .trailing
@@ -243,6 +243,36 @@ struct ExerciseEditor: View {
               .font(.footnote).foregroundStyle(.secondary)
           }
         }
+      }
+      if hasRepetitions {
+        Section {
+          LabeledContent("Minimum Repetitions") {
+            TextField("8", text: $minimum).keyboardType(.numberPad).multilineTextAlignment(
+              .trailing
+            )
+            .accessibilityLabel("Minimum Repetitions")
+          }
+          LabeledContent("Maximum Repetitions") {
+            TextField("12", text: $maximum).keyboardType(.numberPad).multilineTextAlignment(
+              .trailing
+            )
+            .accessibilityLabel("Maximum Repetitions")
+          }
+        } header: {
+          Text("Repetitions per Set")
+        } footer: {
+          Text("Applies to all repetition progressions of this exercise.")
+        }
+      }
+      if case .ready(let snapshot) = store.phase {
+        ExerciseRestFields(seconds: $draft.restOverride, defaultSeconds: snapshot.restSeconds)
+      }
+    }
+    .onAppear {
+      if !loadedRange, let source = repetitionSource {
+        minimum = String(source.minimumReps ?? 8)
+        maximum = String(source.maximumReps ?? 12)
+        loadedRange = true
       }
     }
     .disabled(saving)
@@ -308,16 +338,27 @@ struct ExerciseEditor: View {
         let latest = snapshot.exercises.first(where: { $0.id == draft.id })
       {
         exercise.tracking = latest.tracking
-        exercise.minimumReps = latest.minimumReps
-        exercise.maximumReps = latest.maximumReps
         exercise.durationSeconds = latest.durationSeconds
+      }
+      let range: ClosedRange<Int>?
+      if hasRepetitions {
+        guard let low = Int(minimum), let high = Int(maximum), low > 0, high >= low else {
+          throw TrainingError.invalid("Enter a positive minimum and a maximum at least as large.")
+        }
+        range = low...high
+        if exercise.tracking == .repetitions {
+          exercise.minimumReps = low
+          exercise.maximumReps = high
+        }
+      } else {
+        range = nil
       }
       let validated = try exercise.validated()
       saving = true
       Task {
         defer { saving = false }
         do {
-          try await store.saveExercise(validated, newBarWeight: grams)
+          try await store.saveExercise(validated, newBarWeight: grams, repetitionRange: range)
           onSaved?(validated)
           dismiss()
         } catch { self.error = error.localizedDescription }

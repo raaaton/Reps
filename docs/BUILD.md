@@ -1,5 +1,12 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 30 December 2026 — Reps 1.5.28 (150)
+
+Debug and Release builds passed, including strict lint, 507 passing XCTest
+cases (one additional device fixture skipped), 10 Swift Testing cases and
+15 metadata checks. Inspected the unsigned IPA and widget. Firefox Downloads
+matched the local IPA byte for byte via USB. Installation and UI review pending.
+
 ## 29 December 2026 — Reps 1.5.27 (149)
 
 Debug, Release, strict lint, 505 XCTest cases, 10 Swift Testing cases and
