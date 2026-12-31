@@ -1,5 +1,9 @@
 # Reps — jalons natifs
 
+## 31 December 2026 — Adjustable dumbbells
+
+Reps 1.5.29 adds adjustable dumbbells and removes the fixed byte limit for CSV and training JSON. Physical interaction remains to be verified.
+
 ## 30 December 2026 — Exercise settings 1.5.28 (150)
 
 [Exercise settings](exec-plans/2026-12-30-exercise-settings.md) covers

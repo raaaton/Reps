@@ -141,7 +141,6 @@ public enum GoalEngine {
     guard previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking,
-      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       (1...1000).contains(target.setCount), !previous.sets.isEmpty,
       previous.sets.count == previous.definition.setCount, previous.feelingTenths != nil,
       previous.sets.enumerated().allSatisfy({
@@ -153,14 +152,17 @@ public enum GoalEngine {
     guard let first = selected.first else { return nil }
     // Average at one real load only; a lighter set cannot raise the heavier-load target.
     let load: AvailableLoad
-    if let components = first.components {
+    if !previous.definition.hasSameEquipment(as: target) {
+      guard let available = AvailableLoad.reference(grams, in: loads) else { return nil }
+      load = available
+    } else if let components = first.components {
       guard selected.allSatisfy({ $0.components == components }) else { return nil }
       load = AvailableLoad(grams: grams, components: components)
     } else {
       guard let available = loads.first(where: { $0.grams == grams }) else { return nil }
       load = available
     }
-    guard load.usesBar == (target.barEnabled == true) else { return nil }
+    guard load.matchesEquipment(of: target) else { return nil }
     var sourceDefinition = target
     sourceDefinition.setCount = selected.count
     let source: ExerciseGoal
@@ -189,7 +191,6 @@ public enum GoalEngine {
     guard previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking,
-      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       previous.definition.setCount == target.setCount,
       previous.definition.minimumReps == target.minimumReps,
       previous.definition.maximumReps == target.maximumReps,
@@ -199,6 +200,8 @@ public enum GoalEngine {
       Set(previous.sets.map(\.weightGrams)).count == 1,
       let grams = previous.sets.first?.weightGrams,
       let load = proposedLoad ?? loads.first(where: { $0.grams == grams })
+        ?? (previous.definition.hasSameEquipment(as: target)
+          ? nil : AvailableLoad.reference(grams, in: loads))
     else { return nil }
     let reps: [Int]?
     if target.tracking == .repetitions {
@@ -251,7 +254,6 @@ public enum GoalEngine {
     guard let previous, previous.definition.parentExerciseID == target.parentExerciseID,
       previous.definition.variantID == target.variantID,
       previous.definition.tracking == target.tracking, previous.definition.minimumReps == minimum,
-      (previous.definition.barEnabled == true) == (target.barEnabled == true),
       previous.definition.maximumReps == maximum, previous.sets.count == target.setCount,
       let feeling = previous.feelingTenths, WorkoutRIR.isValidEffort(feeling),
       previous.sets.enumerated().allSatisfy({
@@ -265,6 +267,8 @@ public enum GoalEngine {
     guard Set(previous.sets.map(\.weightGrams)).count == 1,
       let grams = previous.sets.first?.weightGrams,
       let load = loads.first(where: { $0.grams == grams })
+        ?? (previous.definition.hasSameEquipment(as: target)
+          ? nil : AvailableLoad.reference(grams, in: loads))
     else { return nil }
     var reps = previous.sets.map { $0.repetitions ?? minimum }
     if WorkoutRIR.canIncreaseReps(feeling), let lowest = reps.min(), lowest < maximum,

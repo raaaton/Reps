@@ -16,7 +16,7 @@ extension TrainingExercise {
       } ?? nil, barEnabled: try row.barEnabled,
       restOverride: try row.values["rest_override"].map { _ in
         try row.optionalInteger("rest_override")
-      } ?? nil)
+      } ?? nil, dumbbellMode: try row.dumbbellMode)
   }
 }
 
@@ -128,10 +128,8 @@ extension TrainingSnapshot {
     workoutTargets(for: exercise).contains { assignment in
       guard let goal = assignment.goal else { return false }
       return !goal.isCompatible(with: assignment.exercise)
-        || goal.load.usesBar != (assignment.exercise.barEnabled == true)
-        || !WeightInventory.isAvailable(
-          goal.load, items: weightItems, maximumObjects: maximumWeightObjects,
-          backpackGrams: backpackWeightGrams, barGrams: barWeightGrams)
+        || !isAvailable(
+          equipmentLoad(goal.load, for: assignment.exercise), for: assignment.exercise)
     }
   }
 }

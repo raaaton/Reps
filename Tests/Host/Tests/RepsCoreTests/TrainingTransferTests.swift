@@ -198,7 +198,7 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
         .utf8)
     XCTAssertThrowsError(try TrainingCSV.decode(wide))
   }
-  func testReplacementArchiveLimitRefusesImportAndPreservesExistingRecovery() async throws {
+  func testLargeReplacementKeepsAnExportableRecoveryArchive() async throws {
     let r = try fixtureRepository(path: ":memory:")
     func large(_ id: String) -> WorkoutSession {
       let def = TrainingExercise(
@@ -221,16 +221,15 @@ final class TrainingTransferTests: XCTestCase, @unchecked Sendable {
     let first = try await r.previewCSVImport([large("one"), large("two")], now: now)
     try await r.applyTrainingImport(first, now: now)
     let before = try await r.exportTraining(now: now)
-    let previousRecovery = try await r.recoveryArchive()
-    do {
-      _ = try await r.previewCSVImport([large("three"), large("four"), large("five")], now: now)
-      XCTFail("Import makes archive unrecoverable")
-    } catch {}
+    let replacement = try await r.previewCSVImport(
+      [large("three"), large("four"), large("five")], now: now)
+    try await r.applyTrainingImport(replacement, now: now)
     let after = try await r.exportTraining(now: now)
-    XCTAssertEqual(after.contents, before.contents)
-    XCTAssertNoThrow(try after.encoded())
+    let encoded = try after.encoded()
+    XCTAssertGreaterThan(encoded.count, 10 * 1024 * 1024)
+    XCTAssertEqual(try TrainingArchive.decode(encoded).contents, after.contents)
     let recovery = try await r.recoveryArchive()
-    XCTAssertEqual(recovery, previousRecovery)
+    XCTAssertEqual(recovery?.contents, before.contents)
   }
   func testForcedSQLFailureRollsBackNewRowsAndRecoverySnapshot() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path

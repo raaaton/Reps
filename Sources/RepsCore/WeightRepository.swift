@@ -5,13 +5,18 @@ extension RepsRepository {
     try database.query("SELECT * FROM weight_items ORDER BY name COLLATE NOCASE,id").map { row in
       WeightItem(
         id: try row.text("id"), name: try row.text("name"), grams: try row.integer("grams"),
-        isEnabled: try row.integer("enabled") == 1, quantity: try row.integer("quantity"))
+        isEnabled: try row.integer("enabled") == 1, quantity: try row.integer("quantity"),
+        isPlate: try row.optionalInteger("is_plate").map { $0 == 1 })
     }
   }
   public func saveWeightItem(_ proposed: WeightItem) throws {
     var item = proposed
     item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !item.id.isEmpty, item.id != WeightInventory.bag.id, item.id != WeightInventory.barID,
+      item.id != DumbbellLoads.handleID,
+      DumbbellLoads.endNumber(
+        for: .init(
+          id: item.id, name: item.name, grams: item.grams)) == nil,
       !item.name.isEmpty, item.grams > 0,
       (1...1000).contains(item.quantity)
     else {
@@ -27,10 +32,10 @@ extension RepsRepository {
         backpackGrams: WeightLimitPreference.backpackGrams(database))
       try validateBarWeight(WeightLimitPreference.barGrams(database), bagLoads: loads)
       try database.execute(
-        "INSERT INTO weight_items(id,name,grams,enabled,quantity) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,grams=excluded.grams,enabled=excluded.enabled,quantity=excluded.quantity",
+        "INSERT INTO weight_items(id,name,grams,enabled,quantity,is_plate) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,grams=excluded.grams,enabled=excluded.enabled,quantity=excluded.quantity,is_plate=excluded.is_plate",
         [
           .text(item.id), .text(item.name), .integer(item.grams), .integer(item.isEnabled ? 1 : 0),
-          .integer(item.quantity),
+          .integer(item.quantity), item.isPlate == true ? .integer(1) : .null,
         ])
     }
   }
@@ -61,6 +66,22 @@ extension RepsRepository {
     try database.transaction { try writeBarWeight(grams: grams) }
   }
 
+  public func saveHandleWeight(grams: Int) throws {
+    guard grams > 0, grams <= Int.max / 2 else {
+      throw TrainingError.invalid("Enter a valid positive handle weight.")
+    }
+    try database.execute(
+      "UPDATE preferences SET handle_weight_grams=? WHERE id=1", [.integer(grams)])
+  }
+
+  public func saveMaximumPlatesPerEnd(_ maximum: Int?) throws {
+    guard maximum.map({ (1...1000).contains($0) }) ?? true else {
+      throw TrainingError.invalid("Choose a limit from 1 to 1,000 plates per end.")
+    }
+    try database.execute(
+      "UPDATE preferences SET maximum_plates_per_end=? WHERE id=1", [maximum.sql])
+  }
+
   func writeBarWeight(grams: Int) throws {
     let loads = try WeightInventory.loads(
       items: readWeightItems(), maximumObjects: WeightLimitPreference.read(database),
@@ -84,6 +105,19 @@ extension RepsRepository {
   }
   func validateLoad(_ load: AvailableLoad, grams: Int, for exercise: TrainingExercise? = nil) throws
   {
+    if load.dumbbellMode != nil || exercise?.dumbbellMode != nil {
+      let mode = exercise?.dumbbellMode ?? load.dumbbellMode
+      guard load.grams == grams, let mode, exercise?.barEnabled != true,
+        exercise == nil || load.dumbbellMode == exercise?.dumbbellMode,
+        DumbbellLoads.isAvailable(
+          load, items: try readWeightItems(),
+          handleGrams: try WeightLimitPreference.handleGrams(database) ?? 0, mode: mode,
+          maximumPlates: try WeightLimitPreference.maximumPlates(database))
+      else {
+        throw TrainingError.invalid("This dumbbell combination has changed. Choose the load again.")
+      }
+      return
+    }
     guard load.grams == grams,
       exercise.map({ load.usesBar == ($0.barEnabled == true) }) ?? true,
       WeightInventory.isAvailable(
@@ -101,6 +135,21 @@ extension RepsRepository {
 
 // Older migrations also compute goals before the preference column is introduced.
 enum WeightLimitPreference {
+  static func handleGrams(_ database: SQLiteDatabase) throws -> Int? {
+    try optional("handle_weight_grams", database)
+  }
+
+  static func maximumPlates(_ database: SQLiteDatabase) throws -> Int? {
+    try optional("maximum_plates_per_end", database)
+  }
+
+  private static func optional(_ column: String, _ database: SQLiteDatabase) throws -> Int? {
+    guard let row = try database.query("SELECT * FROM preferences WHERE id=1").first else {
+      throw TrainingError.storage
+    }
+    return row.values[column] == nil ? nil : try row.optionalInteger(column)
+  }
+
   static func barGrams(_ database: SQLiteDatabase) throws -> Int? {
     guard let row = try database.query("SELECT * FROM preferences WHERE id=1").first else {
       throw TrainingError.storage

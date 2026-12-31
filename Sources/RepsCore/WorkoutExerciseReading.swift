@@ -19,7 +19,7 @@ extension WorkoutExercise {
       } ?? nil, barEnabled: try row.barEnabled,
       restOverride: try row.values["rest_override"].map { _ in
         try row.optionalInteger("rest_override")
-      } ?? nil)
+      } ?? nil, dumbbellMode: try row.dumbbellMode)
     let hasVariants =
       !(try database.query(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='workout_variants'")).isEmpty
@@ -78,6 +78,13 @@ extension WorkoutExercise {
 }
 
 extension SQLRow {
+  var dumbbellMode: DumbbellMode? {
+    get throws {
+      guard values["dumbbell_mode"] != nil else { return nil }
+      return try optionalInteger("dumbbell_mode").flatMap(DumbbellMode.init(rawValue:))
+    }
+  }
+
   var barEnabled: Bool? {
     get throws {
       guard values["bar_enabled"] != nil else { return nil }

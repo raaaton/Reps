@@ -106,12 +106,15 @@ extension RepsRepository {
     } else {
       storedGoal = try variantGoal(variantID: exercise.variantID, scheduleID: schedule?.id)
     }
-    let goal =
+    var goal =
       (!isBase || exercise.id != parentID) ? storedGoal?.assigned(to: exercise) : storedGoal
     let bagLoads = try WeightInventory.loads(
       items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
       backpackGrams: snapshot.backpackWeightGrams)
     let loads = snapshot.loads(bagLoads, for: exercise)
+    if let stored = goal, !stored.load.matchesEquipment(of: exercise) {
+      goal?.load = AvailableLoad.reference(stored.load.grams, in: loads) ?? stored.load
+    }
     let previous = try readLatestPerformance(
       exerciseID: exerciseID, variantID: exercise.variantID)
     return GoalContext(
@@ -119,10 +122,7 @@ extension RepsRepository {
       suggestion: GoalEngine.suggestion(target: exercise, previous: previous, loads: loads),
       isAvailable: goal.map {
         $0.isCompatible(with: exercise)
-          && $0.load.usesBar == (exercise.barEnabled == true)
-          && WeightInventory.isAvailable(
-            $0.load, items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
-            backpackGrams: snapshot.backpackWeightGrams, barGrams: snapshot.barWeightGrams)
+          && snapshot.isAvailable($0.load, for: exercise)
       } ?? true,
       scheduleID: schedule?.id, assignmentID: slot)
   }

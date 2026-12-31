@@ -176,6 +176,12 @@ extension TrainingTransfer {
         item.id != WeightInventory.bag.id, item.id != WeightInventory.barID
       else { throw invalid }
     }
+    if let handle = c.handleWeightGrams {
+      guard handle > 0, handle <= Int.max / 2 else { throw invalid }
+    } else if (c.exercises + c.archivedExercises).contains(where: { $0.dumbbellMode != nil }) {
+      throw invalid
+    }
+    if let maximum = c.maximumPlatesPerEnd, !(1...1000).contains(maximum) { throw invalid }
     let bagLoads = try WeightInventory.loads(
       items: c.weightItems, maximumObjects: c.maximumWeightObjects,
       backpackGrams: c.backpackWeightGrams)

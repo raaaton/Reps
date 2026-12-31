@@ -44,7 +44,7 @@ final class BodyWeightTransferTests: XCTestCase, @unchecked Sendable {
     let r = try fixtureRepository(path: ":memory:")
     try await setup(r)
     let archive = try await r.exportTraining(now: now)
-    XCTAssertEqual(archive.version, 18)
+    XCTAssertEqual(archive.version, 19)
     let decoded = try TrainingArchive.decode(archive.encoded())
     let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now)

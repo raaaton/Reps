@@ -18,11 +18,17 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
   public var bodyWeightPercentage: Int? = nil
   public var restOverride: Int? = nil
   public var barEnabled: Bool? = nil
+  public var dumbbellMode: DumbbellMode? = nil
+
+  func hasSameEquipment(as other: TrainingExercise) -> Bool {
+    dumbbellMode == other.dumbbellMode && (barEnabled == true) == (other.barEnabled == true)
+  }
 
   public init(
     id: String, name: String, tracking: TrackingMode, setCount: Int,
     minimumReps: Int?, maximumReps: Int?, durationSeconds: Int?, isEnabled: Bool,
-    bodyWeightPercentage: Int? = nil, barEnabled: Bool? = nil, restOverride: Int? = nil
+    bodyWeightPercentage: Int? = nil, barEnabled: Bool? = nil, restOverride: Int? = nil,
+    dumbbellMode: DumbbellMode? = nil
   ) {
     self.id = id
     self.name = name
@@ -34,6 +40,7 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
     self.isEnabled = isEnabled
     self.bodyWeightPercentage = bodyWeightPercentage
     self.barEnabled = barEnabled
+    self.dumbbellMode = dumbbellMode
     self.restOverride = restOverride
   }
 
@@ -49,6 +56,9 @@ public struct TrainingExercise: Identifiable, Codable, Equatable, Sendable {
     }
     if let restOverride, !(1...3599).contains(restOverride) {
       throw TrainingError.invalid("Choose a rest between 1 second and 59 minutes 59 seconds.")
+    }
+    guard dumbbellMode == nil || barEnabled != true else {
+      throw TrainingError.invalid("Choose either dumbbells or the bar.")
     }
     guard setCount > 0 else { throw TrainingError.invalid("Choose at least one set.") }
     switch tracking {
@@ -177,6 +187,8 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
   public var maximumWeightObjects: Int = 10
   public var backpackWeightGrams: Int = 3000
   public var barWeightGrams: Int?
+  public var handleWeightGrams: Int?
+  public var maximumPlatesPerEnd: Int?
   public var skills: [SkillDefinition] = []
   public var skillProgress: [SkillProgress] = []
 
@@ -205,7 +217,8 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
     case exercises, archivedExercises, variants, variantGoals, identityAliases,
       completedExerciseMerges, attendancePlan, schedules, restSeconds, weightItems, goals,
       stretchingEnabled, skills,
-      skillProgress, maximumWeightObjects, backpackWeightGrams, barWeightGrams
+      skillProgress, maximumWeightObjects, backpackWeightGrams, barWeightGrams,
+      handleWeightGrams, maximumPlatesPerEnd
   }
 
   public init(from decoder: Decoder) throws {
@@ -232,6 +245,8 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
       c.contains(.backpackWeightGrams)
       ? try c.decode(Int.self, forKey: .backpackWeightGrams) : 3000
     barWeightGrams = try c.decodeIfPresent(Int.self, forKey: .barWeightGrams)
+    handleWeightGrams = try c.decodeIfPresent(Int.self, forKey: .handleWeightGrams)
+    maximumPlatesPerEnd = try c.decodeIfPresent(Int.self, forKey: .maximumPlatesPerEnd)
     skills =
       try c.decodeIfPresent([SkillDefinition].self, forKey: .skills) ?? SkillCatalogue.definitions
     skillProgress = try c.decodeIfPresent([SkillProgress].self, forKey: .skillProgress) ?? []
@@ -239,6 +254,14 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
 
   public func equipmentLoad(_ load: AvailableLoad, for exercise: TrainingExercise) -> AvailableLoad
   {
+    if exercise.dumbbellMode != nil, load.matchesEquipment(of: exercise) { return load }
+    if !load.matchesEquipment(of: exercise) {
+      let bagLoads =
+        (try? WeightInventory.loads(
+          items: weightItems, maximumObjects: maximumWeightObjects,
+          backpackGrams: backpackWeightGrams)) ?? []
+      return AvailableLoad.reference(load.grams, in: loads(bagLoads, for: exercise)) ?? load
+    }
     let oldBar = load.components.first { $0.id == WeightInventory.barID }
     let base = AvailableLoad(
       grams: load.grams - (oldBar?.grams ?? 0),
@@ -249,8 +272,25 @@ public struct TrainingSnapshot: Codable, Equatable, Sendable {
 
   public func loads(_ bagLoads: [AvailableLoad], for exercise: TrainingExercise) -> [AvailableLoad]
   {
+    if let mode = exercise.dumbbellMode {
+      return DumbbellLoads.calculate(
+        items: weightItems, handleGrams: handleWeightGrams ?? 0, mode: mode,
+        maximumPlates: maximumPlatesPerEnd)
+    }
     guard exercise.barEnabled == true, let barWeightGrams else { return bagLoads }
     return WeightInventory.barLoads(from: bagLoads, barGrams: barWeightGrams)
+  }
+
+  public func isAvailable(_ load: AvailableLoad, for exercise: TrainingExercise) -> Bool {
+    guard load.matchesEquipment(of: exercise) else { return false }
+    if let mode = exercise.dumbbellMode {
+      return DumbbellLoads.isAvailable(
+        load, items: weightItems, handleGrams: handleWeightGrams ?? 0, mode: mode,
+        maximumPlates: maximumPlatesPerEnd)
+    }
+    return WeightInventory.isAvailable(
+      load, items: weightItems, maximumObjects: maximumWeightObjects,
+      backpackGrams: backpackWeightGrams, barGrams: barWeightGrams)
   }
 
   public func plannedExercise(in schedule: TrainingSchedule, assignmentID: String)

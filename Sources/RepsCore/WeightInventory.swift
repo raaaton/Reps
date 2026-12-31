@@ -7,20 +7,25 @@ public struct WeightItem: Codable, Identifiable, Equatable, Sendable {
   public var grams: Int
   public var isEnabled: Bool
   public var quantity: Int
-  public init(id: String, name: String, grams: Int, isEnabled: Bool, quantity: Int = 1) {
+  public var isPlate: Bool?
+  public init(
+    id: String, name: String, grams: Int, isEnabled: Bool, quantity: Int = 1, isPlate: Bool? = nil
+  ) {
     self.id = id
     self.name = name
     self.grams = grams
     self.isEnabled = isEnabled
+    self.isPlate = isPlate
     self.quantity = quantity
   }
-  enum CodingKeys: String, CodingKey { case id, name, grams, isEnabled, quantity }
+  enum CodingKeys: String, CodingKey { case id, name, grams, isEnabled, quantity, isPlate }
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     id = try c.decode(String.self, forKey: .id)
     name = try c.decode(String.self, forKey: .name)
     grams = try c.decode(Int.self, forKey: .grams)
     isEnabled = try c.decode(Bool.self, forKey: .isEnabled)
+    isPlate = try c.decodeIfPresent(Bool.self, forKey: .isPlate)
     quantity = c.contains(.quantity) ? try c.decode(Int.self, forKey: .quantity) : 1
   }
 }
@@ -53,11 +58,27 @@ public struct AvailableLoad: Identifiable, Codable, Equatable, Sendable {
   public let grams: Int
   public let components: [LoadComponent]
   public var id: Int { grams }
+  public var dumbbellMode: DumbbellMode? {
+    guard let handle = components.first(where: { $0.id == DumbbellLoads.handleID }) else {
+      return nil
+    }
+    return DumbbellMode(rawValue: handle.quantity)
+  }
+  public var displayedGrams: Int { grams / (dumbbellMode?.rawValue ?? 1) }
+
+  public func matchesEquipment(of exercise: TrainingExercise) -> Bool {
+    dumbbellMode == exercise.dumbbellMode && usesBar == (exercise.barEnabled == true)
+  }
   public var usesBar: Bool { components.contains { $0.id == WeightInventory.barID } }
   public init(grams: Int, components: [LoadComponent]) {
     self.grams = grams
     self.components = components
   }
+  // When equipment changes, use the closest practical charge at or below the reference.
+  static func reference(_ grams: Int, in loads: [AvailableLoad]) -> AvailableLoad? {
+    loads.last(where: { $0.grams <= grams }) ?? loads.first
+  }
+
   public static let bodyweight = AvailableLoad(grams: 0, components: [])
 }
 

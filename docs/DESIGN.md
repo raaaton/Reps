@@ -1,5 +1,9 @@
 # Reps — design et interactions
 
+## 31 December 2026 — Adjustable dumbbells
+
+Use a menu-style equipment picker and a conditional switch for a single dumbbell. Separate books and plates in the equipment list. Show weight per dumbbell and put the placement of plates in the load detail. See Apple’s [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers), [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles) and [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) guidance.
+
 ## 30 December 2026 — Exercise settings 1.5.28 (150)
 
 Use native numeric fields for the shared range and a Use Default Rest

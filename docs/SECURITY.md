@@ -1,5 +1,9 @@
 # Optional portable Private Vault backup — 2 November 2026
 
+## 31 December 2026 — Training file transfers
+
+CSV and training JSON no longer have a fixed 10 MB limit. Import still validates file shape, record counts, IDs, field lengths and relationships before a transactional restore. Private vault encryption and media limits are unchanged.
+
 ## 30 December 2026 — Exercise settings 1.5.28 (150)
 
 SQLite 29 adds nullable rest overrides to exercise and workout rows.

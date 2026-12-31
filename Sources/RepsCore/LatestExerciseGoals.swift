@@ -45,16 +45,25 @@ enum LatestExerciseGoals {
         ).first
       else { continue }
       let previous = try WorkoutExercise.read(latest, database: database)
+      let items = try database.query("SELECT * FROM weight_items").map {
+        WeightItem(
+          id: try $0.text("id"), name: try $0.text("name"),
+          grams: try $0.integer("grams"), isEnabled: try $0.integer("enabled") == 1,
+          quantity: $0.values["quantity"] == nil ? 1 : try $0.integer("quantity"),
+          isPlate: $0.values["is_plate"] == nil
+            ? nil : try $0.optionalInteger("is_plate").map { $0 == 1 })
+      }
       let bagLoads = try WeightInventory.loads(
-        items: database.query("SELECT * FROM weight_items").map {
-          WeightItem(
-            id: try $0.text("id"), name: try $0.text("name"),
-            grams: try $0.integer("grams"), isEnabled: try $0.integer("enabled") == 1,
-            quantity: $0.values["quantity"] == nil ? 1 : try $0.integer("quantity"))
-        }, maximumObjects: WeightLimitPreference.read(database),
+        items: items, maximumObjects: WeightLimitPreference.read(database),
         backpackGrams: WeightLimitPreference.backpackGrams(database))
       let loads: [AvailableLoad]
-      if exercise.barEnabled == true, let grams = try WeightLimitPreference.barGrams(database) {
+      if let mode = exercise.dumbbellMode {
+        loads = DumbbellLoads.calculate(
+          items: items, handleGrams: try WeightLimitPreference.handleGrams(database) ?? 0,
+          mode: mode, maximumPlates: try WeightLimitPreference.maximumPlates(database))
+      } else if exercise.barEnabled == true,
+        let grams = try WeightLimitPreference.barGrams(database)
+      {
         loads = WeightInventory.barLoads(from: bagLoads, barGrams: grams)
       } else {
         loads = bagLoads
@@ -98,7 +107,7 @@ enum LatestExerciseGoals {
         var choiceDefinition = target
         choiceDefinition.setCount = chosen?.definition.setCount ?? target.setCount
         if let chosen, chosen.isCompatible(with: choiceDefinition),
-          chosen.load.usesBar == (target.barEnabled == true),
+          chosen.load.matchesEquipment(of: target),
           chosen.load != baseline?.load
         {
           goal = chosen.averaged(to: target)

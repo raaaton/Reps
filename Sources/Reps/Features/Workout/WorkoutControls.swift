@@ -27,7 +27,7 @@ struct StoppedTimedSetForm: View {
         WorkoutTimerDisplay(value: WorkoutLabels.time(end - start), label: "Set duration")
       }
       if let frozen {
-        LabeledContent("Added Weight", value: "\(WorkoutLabels.weight(frozen.grams)) kg")
+        LabeledContent("Added Weight", value: frozen.weightTitle)
       } else {
         WeightSelectionRow(
           selection: Binding(get: { load }, set: { selected = $0 }), exercise: exercise.definition)
@@ -122,7 +122,7 @@ struct WorkoutEffortForm: View {
         let goal = captured.suggestion.goal
         let target = WorkoutLabels.goalTarget(goal)
         Text(
-          "\(goal.definition.name)\n\(target) · \(WorkoutLabels.weight(goal.load.grams)) kg added\n\nUpdate this goal for your next workout, or keep your current goal."
+          "\(goal.definition.name)\n\(target) · \(goal.load.weightTitle)\n\nUpdate this goal for your next workout, or keep your current goal."
         )
       }
       .alert(

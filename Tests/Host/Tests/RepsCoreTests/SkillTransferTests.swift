@@ -18,7 +18,7 @@ final class SkillTransferTests: XCTestCase {
       SkillCommand(practiceID: p.id, expectedRevision: p.revision, action: .pause), now: now + 1000)
     let archive = try await r.exportTraining(now: now + 2000)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 18)
+    XCTAssertEqual(decoded.version, 19)
     XCTAssertEqual(decoded.contents, archive.contents)
     let destination = try fixtureRepository(path: ":memory:")
     let preview = try await destination.previewArchiveImport(decoded, now: now + 2000)

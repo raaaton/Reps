@@ -40,7 +40,10 @@ struct SetCorrectionEditor: View {
               original.repetitions == nil ? .decimalPad : .numberPad
             ).multilineTextAlignment(.trailing).focused($focused)
           }
-          LabeledContent("Added Weight (kg)") {
+          LabeledContent(
+            exercise.definition.dumbbellMode == .pair
+              ? "Total Added Weight (kg)" : "Added Weight (kg)"
+          ) {
             TextField("Load", text: $weight).keyboardType(.decimalPad).multilineTextAlignment(
               .trailing
             ).focused($focused)

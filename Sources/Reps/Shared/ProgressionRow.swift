@@ -8,7 +8,7 @@ struct ProgressionResult: View {
     case .insufficient: EmptyView()
     case .increase, .decrease:
       if let load = assessment.nextLoad {
-        Text("Next load: \(WorkoutLabels.weight(load.grams)) kg")
+        Text("Next load: \(load.weightTitle)")
           .foregroundStyle(.tint)
       }
     case .noLighterLoad:
@@ -19,7 +19,8 @@ struct ProgressionResult: View {
       Text("Goal Reached").foregroundStyle(.secondary)
     case .maintain:
       if let grams = assessment.referenceGrams {
-        Text("Keep working toward \(WorkoutLabels.weight(grams)) kg").foregroundStyle(.secondary)
+        Text("Keep working toward \(WorkoutLabels.weight(grams)) kg total").foregroundStyle(
+          .secondary)
       }
     }
   }

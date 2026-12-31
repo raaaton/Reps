@@ -51,15 +51,16 @@ struct SetLog: View {
                 Text("Added kg").trainingHeader()
                 Button(action: openLoadPicker) {
                   HStack(spacing: 5) {
-                    Text(WorkoutLabels.weight(load.grams)).font(.title2.bold()).minimumScaleFactor(
-                      0.65)
+                    Text(WorkoutLabels.weight(load.displayedGrams)).font(.title2.bold())
+                      .minimumScaleFactor(
+                        0.65)
                     Image(systemName: "chevron.up.chevron.down").font(.caption)
                   }
                   .frame(maxWidth: .infinity, minHeight: 54)
                   .background(.quaternary, in: .rect(cornerRadius: 14))
                 }.buttonStyle(.plain)
                   .accessibilityLabel("Added weight").accessibilityValue(
-                    "\(WorkoutLabels.weight(load.grams)) kilograms")
+                    "\(WorkoutLabels.weight(load.displayedGrams)) kilograms")
               }
               VStack(alignment: .leading, spacing: 6) {
                 Text("Reps").trainingHeader()
@@ -200,7 +201,7 @@ struct SetLog: View {
       }.frame(width: 54, height: 54).contentShape(Rectangle())
     }.buttonStyle(.plain).disabled(!available || (reps ?? 0) < 1 || saving)
       .accessibilityLabel(
-        "Log set \(current), \(reps ?? 0) repetitions, \(WorkoutLabels.weight(load.grams)) kilograms added"
+        "Log set \(current), \(reps ?? 0) repetitions, \(WorkoutLabels.weight(load.displayedGrams)) kilograms added"
       )
   }
 }

@@ -138,6 +138,7 @@ struct ExerciseEditor: View {
   @State private var bodyWeightPercentage: String
   @State private var newBarWeight = ""
   @State private var editingBar = false
+  @State private var editingHandle = false
   @State private var saving = false
   @State private var error: String?
   let isNew: Bool
@@ -185,33 +186,67 @@ struct ExerciseEditor: View {
         )
       }
       Section {
-        Toggle(
-          "Use Bar", systemImage: "dumbbell",
-          isOn: Binding(
-            get: { draft.barEnabled == true }, set: { draft.barEnabled = $0 ? true : nil }))
-        if draft.barEnabled == true {
-          if let grams = barWeight {
-            Button {
-              editingBar = true
-            } label: {
-              LabeledContent("Shared Bar Weight", value: "\(WorkoutLabels.weight(grams)) kg")
-                .frame(minHeight: 44).contentShape(Rectangle())
+        Picker(
+          "Equipment",
+          selection: Binding(
+            get: { draft.dumbbellMode != nil },
+            set: { useDumbbells in
+              draft.dumbbellMode = useDumbbells ? .pair : nil
+              if useDumbbells { draft.barEnabled = nil }
+            })
+        ) {
+          Text("Backpack and/or Bar").tag(false)
+          Text("Dumbbells").tag(true)
+        }
+        if draft.dumbbellMode != nil {
+          Toggle(
+            "Single Dumbbell",
+            isOn: Binding(
+              get: { draft.dumbbellMode == .single },
+              set: { draft.dumbbellMode = $0 ? .single : .pair }))
+          Button {
+            editingHandle = true
+          } label: {
+            LabeledContent(
+              "Handle Weight",
+              value: handleWeight.map { "\(WorkoutLabels.weight($0)) kg" } ?? "Set Weight")
+          }
+          .sheet(isPresented: $editingHandle) {
+            EquipmentWeightEditor(title: "Dumbbell Handle", grams: handleWeight) {
+              try await store.saveHandleWeight(grams: $0)
             }
-            .sheet(isPresented: $editingBar) {
-              EquipmentWeightEditor(title: "Shared Bar", grams: grams) {
-                try await store.saveBarWeight(grams: $0)
+          }
+        } else {
+          Toggle(
+            "Use Bar", systemImage: "dumbbell",
+            isOn: Binding(
+              get: { draft.barEnabled == true }, set: { draft.barEnabled = $0 ? true : nil }))
+          if draft.barEnabled == true {
+            if let grams = barWeight {
+              Button {
+                editingBar = true
+              } label: {
+                LabeledContent("Shared Bar Weight", value: "\(WorkoutLabels.weight(grams)) kg")
+                  .frame(minHeight: 44).contentShape(Rectangle())
               }
-            }
-          } else {
-            LabeledContent("Bar Weight (kg)") {
-              TextField("Required", text: $newBarWeight)
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                .accessibilityLabel("Bar weight in kilograms")
+              .sheet(isPresented: $editingBar) {
+                EquipmentWeightEditor(title: "Shared Bar", grams: grams) {
+                  try await store.saveBarWeight(grams: $0)
+                }
+              }
+            } else {
+              LabeledContent("Bar Weight (kg)") {
+                TextField("Required", text: $newBarWeight)
+                  .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                  .accessibilityLabel("Bar weight in kilograms")
+              }
             }
           }
         }
       } footer: {
-        if draft.barEnabled == true {
+        if draft.dumbbellMode == .pair {
+          Text("Weight is shown per dumbbell. Progression uses the total.")
+        } else if draft.barEnabled == true {
           Text(
             "The bar is included in each load. Saving its weight updates all exercises using it immediately."
           )
@@ -301,6 +336,11 @@ struct ExerciseEditor: View {
     } message: {
       Text(error ?? "")
     }
+  }
+
+  private var handleWeight: Int? {
+    guard case .ready(let snapshot) = store.phase else { return nil }
+    return snapshot.handleWeightGrams
   }
 
   private var barWeight: Int? {

@@ -40,11 +40,24 @@ struct WeightSelectionRow: View {
 
 extension AvailableLoad {
   var weightTitle: String {
-    grams == 0 ? "Bodyweight" : "\(WorkoutLabels.weight(grams)) kg"
+    grams == 0 ? "Bodyweight" : "\(WorkoutLabels.weight(displayedGrams)) kg"
   }
 
   var packingList: String {
-    components.map { component in
+    if let mode = dumbbellMode {
+      let ends = (1...mode.endCount).compactMap { end -> String? in
+        let plates = components.filter { DumbbellLoads.endNumber(for: $0) == end }
+        guard !plates.isEmpty else { return nil }
+        let side = end.isMultiple(of: 2) ? "Right" : "Left"
+        let label = mode == .pair ? "Dumbbell \((end + 1) / 2), \(side)" : side
+        return "\(label): "
+          + plates.map { "\($0.quantity) × \(WorkoutLabels.weight($0.unitGrams)) kg" }
+          .joined(separator: " + ")
+      }
+      return ends.isEmpty
+        ? (mode == .pair ? "Handles only" : "Handle only") : ends.joined(separator: "\n")
+    }
+    return components.map { component in
       let name = component.id == WeightInventory.bag.id ? "Backpack" : component.displayName
       return "\(name) (\(WorkoutLabels.weight(component.grams)) kg)"
     }.joined(separator: " + ")

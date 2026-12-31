@@ -17,7 +17,6 @@ public enum ProgressFacts {
       current.definition.parentExerciseID == previous.definition.parentExerciseID,
       current.definition.variantID == previous.definition.variantID,
       current.definition.tracking == previous.definition.tracking,
-      (current.definition.barEnabled == true) == (previous.definition.barEnabled == true),
       current.sets.count == previous.sets.count, !current.sets.isEmpty,
       current.sets.count == current.definition.setCount,
       previous.sets.count == previous.definition.setCount,

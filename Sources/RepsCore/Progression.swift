@@ -21,9 +21,6 @@ public enum Progression {
         $0.element.number == $0.offset + 1 && $0.element.weightGrams >= 0
       })
     else { return missing }
-    if (previous.definition.barEnabled == true) != (target.barEnabled == true) {
-      return missing
-    }
     let reference = previous.sets.map(\.weightGrams).max() ?? 0
     func result(_ status: ProgressionStatus, _ next: AvailableLoad? = nil) -> ProgressionAssessment
     {

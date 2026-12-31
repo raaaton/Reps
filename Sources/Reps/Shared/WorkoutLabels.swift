@@ -79,6 +79,10 @@ enum WorkoutLabels {
     let duration = set.durationMS ?? 0
     let hold = duration % 1000 == 0 ? time(duration) : "\(seconds(duration)) s"
     let result = set.repetitions.map { "\($0) reps" } ?? hold
+    let load = AvailableLoad(grams: set.weightGrams, components: set.components ?? [])
+    if load.dumbbellMode != nil {
+      return "\(result) · \(load.weightTitle)"
+    }
     let grams = set.totalWeightGrams ?? set.weightGrams
     let unit = (set.bodyWeightLoadGrams ?? 0) > 0 ? "kg total" : "kg"
     return "\(result) · \(displayedLoad(grams)) \(unit)"

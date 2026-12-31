@@ -72,7 +72,7 @@ extension RepsRepository {
         let override = loadOverrides[assignment.assignmentID]
         let exerciseID = UUID().uuidString
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,?,NULL,?,?,?)",
           [
             .text(exerciseID), .text(id), .text(exercise.id), .text(exercise.name),
             .text(exercise.tracking.rawValue), .integer(exercise.setCount),
@@ -80,7 +80,7 @@ extension RepsRepository {
             .integer(position), exercise.bodyWeightPercentage.sql,
             exercise.barEnabled == true ? .integer(1) : .null,
             assignment.assignmentID == exercise.id ? .null : .text(assignment.assignmentID),
-            exercise.restOverride.sql,
+            exercise.restOverride.sql, (exercise.dumbbellMode?.rawValue).sql,
           ])
         try writeWorkoutVariant(exercise, occurrenceID: exerciseID)
         if var goal = assignment.goal {
@@ -91,7 +91,7 @@ extension RepsRepository {
           }
           try validateLoad(goal.load, grams: goal.load.grams, for: exercise)
           try writeWorkoutGoal(goal, exerciseID: exerciseID)
-        } else if override != nil || exercise.barEnabled == true {
+        } else if override != nil || exercise.barEnabled == true || exercise.dumbbellMode != nil {
           let load =
             override ?? snapshot.equipmentLoad(.bodyweight, for: exercise)
           try validateLoad(load, grams: load.grams, for: exercise)

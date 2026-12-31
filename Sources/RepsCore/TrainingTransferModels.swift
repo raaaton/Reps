@@ -32,7 +32,7 @@ public struct TrainingDataSet: Codable, Equatable, Sendable {
 }
 public struct TrainingArchive: Codable, Equatable, Sendable {
   public var format = "sport.training"
-  public var version = 18
+  public var version = 19
   public var includesPrivatePhotos = false
   public var createdAt: Int
   public var contents: TrainingDataSet
@@ -45,12 +45,9 @@ public struct TrainingArchive: Codable, Equatable, Sendable {
     try validate()
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let data = try encoder.encode(self)
-    guard data.count <= TrainingTransfer.maximumBytes else { throw TrainingTransfer.invalid }
-    return data
+    return try encoder.encode(self)
   }
   public static func decode(_ data: Data) throws -> Self {
-    guard data.count <= TrainingTransfer.maximumBytes else { throw TrainingTransfer.invalid }
     do {
       try TrainingTransfer.checkJSONShape(data)
       var value = try JSONDecoder().decode(Self.self, from: data)
@@ -115,12 +112,13 @@ public struct TrainingArchive: Codable, Equatable, Sendable {
         value.version = 17
       }
       if value.version == 17 { value.version = 18 }
+      if value.version == 18 { value.version = 19 }
       try value.validate()
       return value
     } catch let error as TrainingError { throw error } catch { throw TrainingTransfer.invalid }
   }
   func validate() throws {
-    guard format == "sport.training", version == 18, !includesPrivatePhotos else {
+    guard format == "sport.training", version == 19, !includesPrivatePhotos else {
       throw TrainingError.invalid(
         "This is not a compatible Reps training backup. Private photos are not supported."
       )
@@ -151,10 +149,9 @@ public struct TrainingImportPreview: Identifiable, Sendable {
   public var setCount: Int { incoming.workouts.flatMap(\.exercises).flatMap(\.sets).count }
 }
 public enum TrainingTransfer {
-  public static let maximumBytes = 10 * 1024 * 1024
   static var invalid: TrainingError {
     .invalid(
-      "Invalid or oversized file. Use a Reps CSV or compatible training backup (10 MB maximum)."
+      "Invalid file. Use a Reps CSV or compatible training backup."
     )
   }
 }

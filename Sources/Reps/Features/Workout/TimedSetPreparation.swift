@@ -33,10 +33,13 @@ struct TimedSetPreparation: View {
       } header: {
         Text("Set \(exercise.sets.count + 1) of \(exercise.definition.setCount)")
       } footer: {
-        Text(
-          exercise.definition.barEnabled == true
-            ? "Choose added weight before starting. The total includes the bar."
-            : "Choose added weight before starting. 0 kg means bodyweight.")
+        if exercise.definition.dumbbellMode == .pair {
+          Text("Choose the weight per dumbbell before starting.")
+        } else if exercise.definition.barEnabled == true {
+          Text("Choose added weight before starting. The total includes the bar.")
+        } else {
+          Text("Choose added weight before starting.")
+        }
       }
       Section {
         Button {

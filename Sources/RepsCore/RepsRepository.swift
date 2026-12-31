@@ -176,6 +176,10 @@ public actor RepsRepository {
           "This is the last exercise in an enabled workout. Edit or disable that workout in Workouts first."
         )
       }
+      if exercise.dumbbellMode != nil {
+        guard exercise.barEnabled != true, try WeightLimitPreference.handleGrams(database) != nil
+        else { throw TrainingError.invalid("Set the handle weight before choosing dumbbells.") }
+      }
       if exercise.barEnabled == true {
         if let newBarWeight { try writeBarWeight(grams: newBarWeight) }
         guard try WeightLimitPreference.barGrams(database) != nil else {
@@ -189,17 +193,18 @@ public actor RepsRepository {
         exercise.durationSeconds.map(SQLValue.integer) ?? .null,
         .integer(exercise.isEnabled ? 1 : 0), exercise.bodyWeightPercentage.sql,
         exercise.barEnabled == true ? .integer(1) : .null, exercise.restOverride.sql,
+        (exercise.dumbbellMode?.rawValue).sql,
         .text(exercise.id),
       ]
       if try database.query("SELECT id FROM exercises WHERE id=?", [.text(exercise.id)]).isEmpty {
         try database.execute(
           """
-          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,bar_enabled,rest_override,id,position)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
+          INSERT INTO exercises(name,tracking,set_count,minimum_reps,maximum_reps,duration_seconds,enabled,body_weight_percentage,bar_enabled,rest_override,dumbbell_mode,id,position)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM exercises))
           """, values)
       } else {
         try database.execute(
-          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=?,bar_enabled=?,rest_override=? WHERE id=?",
+          "UPDATE exercises SET name=?,tracking=?,set_count=?,minimum_reps=?,maximum_reps=?,duration_seconds=?,enabled=?,body_weight_percentage=?,bar_enabled=?,rest_override=?,dumbbell_mode=? WHERE id=?",
           values)
       }
       var base =
@@ -314,6 +319,8 @@ public actor RepsRepository {
       backpackWeightGrams: try rest.integer("backpack_weight_grams"),
       archivedExercises: try readArchivedExercises(),
       barWeightGrams: try rest.optionalInteger("bar_weight_grams"))
+    snapshot.handleWeightGrams = try WeightLimitPreference.handleGrams(database)
+    snapshot.maximumPlatesPerEnd = try WeightLimitPreference.maximumPlates(database)
     snapshot.variants = try readVariants()
     snapshot.variantGoals = try database.query(
       "SELECT * FROM variant_goals ORDER BY variant_id,schedule_id"

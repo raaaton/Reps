@@ -153,7 +153,7 @@ extension RepsRepository {
         let exerciseID = prior?.id ?? UUID().uuidString
         let pending = prior.flatMap { entry.preservesDecision(for: $0) ? $0 : nil }
         try database.execute(
-          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(exerciseID), .text(draft.id), .text(definition.id), .text(definition.name),
             .text(definition.tracking.rawValue), .integer(definition.setCount),
@@ -168,6 +168,7 @@ extension RepsRepository {
             (prior?.definition ?? definition).barEnabled == true ? .integer(1) : .null,
             WorkoutRIR.rirSQL(entry.feelingTenths), prior?.assignmentID.map(SQLValue.text) ?? .null,
             (prior?.definition.restOverride).sql,
+            ((prior?.definition ?? definition).dumbbellMode?.rawValue).sql,
           ])
         try writeWorkoutVariant(definition, occurrenceID: exerciseID, locked: true)
         if let prior, definition.variantID == prior.definition.variantID, let goal = prior.goal {

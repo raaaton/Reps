@@ -32,16 +32,14 @@ final class TrainingStore: ObservableObject {
   }
   func isLoadAvailable(_ load: AvailableLoad, for exercise: TrainingExercise) -> Bool {
     guard case .ready(let snapshot) = phase else { return false }
-    guard load.usesBar == (exercise.barEnabled == true) else { return false }
-    return WeightInventory.isAvailable(
-      load, items: snapshot.weightItems, maximumObjects: snapshot.maximumWeightObjects,
-      backpackGrams: snapshot.backpackWeightGrams, barGrams: snapshot.barWeightGrams)
+    return snapshot.isAvailable(load, for: exercise)
   }
 
   func loadChoices(retaining selected: AvailableLoad, for exercise: TrainingExercise)
     -> [AvailableLoad]
   {
     guard case .ready(let snapshot) = phase else { return [] }
+    if exercise.dumbbellMode != nil { return snapshot.loads([], for: exercise) }
     return WeightInventory.spacedLoads(
       snapshot.loads(availableLoads, for: exercise),
       retaining: selected.usesBar == (exercise.barEnabled == true) ? selected : nil,
@@ -143,6 +141,14 @@ final class TrainingStore: ObservableObject {
 
   func saveBackpackWeight(grams: Int) async throws {
     try await commit { try await $0.saveBackpackWeight(grams: grams) }
+  }
+
+  func saveHandleWeight(grams: Int) async throws {
+    try await commit { try await $0.saveHandleWeight(grams: grams) }
+  }
+
+  func saveMaximumPlatesPerEnd(_ maximum: Int?) async throws {
+    try await commit { try await $0.saveMaximumPlatesPerEnd(maximum) }
   }
 
   func saveBarWeight(grams: Int) async throws {

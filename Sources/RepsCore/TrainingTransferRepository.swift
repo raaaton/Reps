@@ -42,7 +42,7 @@ extension RepsRepository {
         configuration: configuration, notifications: current.notifications,
         workouts: records, bodyWeights: current.bodyWeights,
         skillSessions: try detachedSkillsForCSV(current: current, incoming: records))
-      _ = try TrainingArchive(createdAt: now, contents: incoming).encoded()
+      try TrainingArchive(createdAt: now, contents: incoming).validate()
       return TrainingImportPreview(
         isRestoration: false, identicalCount: identical,
         incoming: incoming, expected: current)
@@ -54,7 +54,7 @@ extension RepsRepository {
     try database.transaction {
       try requireNoActiveImport()
       try archive.validate()
-      _ = try archive.encoded()
+      try archive.validate()
       try TrainingTransfer.workouts(archive.contents.workouts, now: now, allowActive: true)
       let current = try readTransferData()
       var incoming = archive.contents
@@ -85,7 +85,7 @@ extension RepsRepository {
     try TrainingTransfer.validate(preview.incoming)
     try TrainingTransfer.workouts(preview.incoming.workouts, now: now, allowActive: true)
     let final = preview.incoming
-    _ = try TrainingArchive(createdAt: now, contents: final).encoded()
+    try TrainingArchive(createdAt: now, contents: final).validate()
     if preview.isUnchanged { return }
     let recovery = TrainingArchive(createdAt: now, contents: current)
     let payload = String(decoding: try recovery.encoded(), as: UTF8.self)
@@ -169,7 +169,7 @@ extension RepsRepository {
     for progress in c.skillProgress { try writeSkillProgress(progress) }
     for (position, exercise) in c.exercises.enumerated() {
       try database.execute(
-        "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
           .text(exercise.id), .text(exercise.name), .text(exercise.tracking.rawValue),
           .integer(exercise.setCount), exercise.minimumReps.map(SQLValue.integer) ?? .null,
@@ -177,7 +177,7 @@ extension RepsRepository {
           exercise.durationSeconds.map(SQLValue.integer) ?? .null,
           .integer(exercise.isEnabled ? 1 : 0), .integer(position),
           exercise.bodyWeightPercentage.sql, exercise.barEnabled == true ? .integer(1) : .null,
-          exercise.restOverride.sql,
+          exercise.restOverride.sql, (exercise.dumbbellMode?.rawValue).sql,
         ])
     }
     var hiddenPosition = c.exercises.count
@@ -187,7 +187,7 @@ extension RepsRepository {
     {
       if let source = c.definition(exerciseID: alias.sourceID) {
         try database.execute(
-          "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             .text(source.id), .text(source.name), .text(source.tracking.rawValue),
             .integer(source.setCount), source.minimumReps.map(SQLValue.integer) ?? .null,
@@ -195,7 +195,7 @@ extension RepsRepository {
             source.durationSeconds.map(SQLValue.integer) ?? .null,
             .integer(source.isEnabled ? 1 : 0), .integer(hiddenPosition),
             source.bodyWeightPercentage.sql, source.barEnabled == true ? .integer(1) : .null,
-            source.restOverride.sql,
+            source.restOverride.sql, (source.dumbbellMode?.rawValue).sql,
           ])
         hiddenPosition += 1
       }
@@ -234,10 +234,10 @@ extension RepsRepository {
     }
     for item in c.weightItems {
       try database.execute(
-        "INSERT INTO weight_items(id,name,grams,enabled,quantity) VALUES(?,?,?,?,?)",
+        "INSERT INTO weight_items(id,name,grams,enabled,quantity,is_plate) VALUES(?,?,?,?,?,?)",
         [
           .text(item.id), .text(item.name), .integer(item.grams), .integer(item.isEnabled ? 1 : 0),
-          .integer(item.quantity),
+          .integer(item.quantity), item.isPlate == true ? .integer(1) : .null,
         ])
     }
     for goal in c.goals {
@@ -246,10 +246,11 @@ extension RepsRepository {
         [.text(goal.definition.id), try ExerciseGoal.encode(goal)])
     }
     try database.execute(
-      "UPDATE preferences SET rest_seconds=?,stretching_enabled=?,maximum_weight_objects=?,backpack_weight_grams=?,bar_weight_grams=? WHERE id=1",
+      "UPDATE preferences SET rest_seconds=?,stretching_enabled=?,maximum_weight_objects=?,backpack_weight_grams=?,bar_weight_grams=?,handle_weight_grams=?,maximum_plates_per_end=? WHERE id=1",
       [
         .integer(c.restSeconds), .integer(c.stretchingEnabled ? 1 : 0),
         .integer(c.maximumWeightObjects), .integer(c.backpackWeightGrams), c.barWeightGrams.sql,
+        c.handleWeightGrams.sql, c.maximumPlatesPerEnd.sql,
       ])
     try SharedRepetitions.normalize(database)
   }
@@ -265,7 +266,7 @@ extension RepsRepository {
     for (position, e) in w.exercises.enumerated() {
       let d = e.definition
       try database.execute(
-        "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
           .text(e.id), .text(w.id), .text(d.id), .text(d.name), .text(d.tracking.rawValue),
           .integer(d.setCount), d.minimumReps.map(SQLValue.integer) ?? .null,
@@ -277,7 +278,7 @@ extension RepsRepository {
           e.setEndedAt.map(SQLValue.integer) ?? .null, try WeightInventory.encode(e.setComponents),
           d.bodyWeightPercentage.sql, d.barEnabled == true ? .integer(1) : .null,
           WorkoutRIR.rirSQL(e.feelingTenths), e.assignmentID.map(SQLValue.text) ?? .null,
-          d.restOverride.sql,
+          d.restOverride.sql, (d.dumbbellMode?.rawValue).sql,
         ])
       try writeWorkoutVariant(
         d, occurrenceID: e.id,

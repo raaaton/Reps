@@ -10,6 +10,8 @@ struct WeightInventoryView: View {
   @State private var editingMaximum = false
   @State private var editingBackpack = false
   @State private var editingBar = false
+  @State private var editingHandle = false
+  @State private var editingPlateLimit = false
   @State private var error: String?
   var body: some View {
     TrainingContent { snapshot in
@@ -84,7 +86,7 @@ struct WeightInventoryView: View {
               NavigationLink("Set Up Exercises") { ExercisesView() }
             } else {
               DisclosureGroup {
-                ForEach(snapshot.exercises) { exercise in
+                ForEach(snapshot.exercises.filter { $0.dumbbellMode == nil }) { exercise in
                   Toggle(
                     exercise.name,
                     isOn: Binding(
@@ -110,40 +112,55 @@ struct WeightInventoryView: View {
               : "Selected exercises include the bar once, with or without the backpack. Changes apply to future workouts."
           )
         }
-        Section {
-          Button("Add Item", systemImage: "plus.circle.fill") {
-            editing = WeightItem(id: UUID().uuidString, name: "", grams: 0, isEnabled: true)
-          }
-          .disabled(snapshot.backpackWeightGrams == 0)
-          ForEach(snapshot.weightItems) { item in
-            Button {
-              editing = item
-            } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                  Text(item.name).font(.headline)
-                  Text(
-                    "\(item.quantity) × \(WorkoutLabels.weight(item.grams)) kg\(item.isEnabled ? "" : " · Disabled")"
-                  )
-                  .font(.subheadline).foregroundStyle(.secondary)
+        Section("Dumbbells") {
+          equipmentButton(
+            "Handle Weight", symbol: "dumbbell",
+            value: snapshot.handleWeightGrams.map { "\(WorkoutLabels.weight($0)) kg" }
+              ?? "Set Weight"
+          ) { editingHandle = true }
+          equipmentButton(
+            "Maximum Plates per End", symbol: "shippingbox",
+            value: snapshot.maximumPlatesPerEnd.map(String.init) ?? "Unlimited"
+          ) { editingPlateLimit = true }
+        }
+        ForEach([false, true], id: \.self) { plate in
+          Section {
+            Button(plate ? "Add Plate" : "Add Book", systemImage: "plus.circle.fill") {
+              editing = WeightItem(
+                id: UUID().uuidString, name: "", grams: 0, isEnabled: true,
+                isPlate: plate ? true : nil)
+            }
+            ForEach(snapshot.weightItems.filter { ($0.isPlate == true) == plate }) { item in
+              Button {
+                editing = item
+              } label: {
+                HStack {
+                  VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name).font(.headline)
+                    Text(
+                      "\(item.quantity) × \(WorkoutLabels.weight(item.grams)) kg\(item.isEnabled ? "" : " · Disabled")"
+                    )
+                    .font(.subheadline).foregroundStyle(.secondary)
+                  }
+                  Spacer()
+                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+              }.buttonStyle(.plain)
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                  Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+                    .tint(
+                      .red
+                    )
+                    .labelStyle(.titleAndIcon)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-              }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-              .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }.tint(
-                  .red
-                )
-                .labelStyle(.titleAndIcon)
-              }
-              .contextMenu {
-                Button("Edit", systemImage: "pencil") { editing = item }
-                RepsDestructiveButton("Delete", systemImage: "trash") { deleting = item }
-              }
+                .contextMenu {
+                  Button("Edit", systemImage: "pencil") { editing = item }
+                  RepsDestructiveButton("Delete", systemImage: "trash") { deleting = item }
+                }
+            }
+          } header: {
+            Text(plate ? "Plates" : "Books")
           }
-        } header: {
-          Text("Items")
         }
       }
       .disabled(busy)
@@ -162,7 +179,20 @@ struct WeightInventoryView: View {
         }
       }
       .sheet(isPresented: $editingMaximum) {
-        MaximumWeightObjectsEditor(maximum: snapshot.maximumWeightObjects)
+        MaximumWeightObjectsEditor(maximum: snapshot.maximumWeightObjects) {
+          if let maximum = $0 { try await store.saveMaximumWeightObjects(maximum) }
+        }
+      }
+      .sheet(isPresented: $editingHandle) {
+        EquipmentWeightEditor(title: "Dumbbell Handle", grams: snapshot.handleWeightGrams) {
+          try await store.saveHandleWeight(grams: $0)
+        }
+      }
+      .sheet(isPresented: $editingPlateLimit) {
+        MaximumWeightObjectsEditor(
+          maximum: snapshot.maximumPlatesPerEnd, title: "Maximum Plates per End",
+          allowsUnlimited: true
+        ) { try await store.saveMaximumPlatesPerEnd($0) }
       }
       .repsConfirmation(
         "Delete This Item?",
@@ -265,6 +295,14 @@ private struct WeightItemEditor: View {
                 ), in: 1...1000
               ).labelsHidden()
             }
+          }
+          Picker(
+            "Type",
+            selection: Binding(
+              get: { item.isPlate == true }, set: { item.isPlate = $0 ? true : nil })
+          ) {
+            Text("Book").tag(false)
+            Text("Plate").tag(true)
           }
           Toggle("Include in Combinations", isOn: $item.isEnabled)
         }

@@ -54,7 +54,7 @@ See the [release notes](https://github.com/raaaton/Reps/releases) for individual
 
 A fresh installation starts with an empty program and bodyweight only. In **Today**, choose **Create Workout**, name the session, and add your first exercise. The workout defaults to today. You can change the day before saving.
 
-Use **Set Up Equipment** to configure your own backpack or bar, or **Import from Files** to restore a backup. Updating Reps keeps your existing program and history.
+Use **Set Up Equipment** to configure your own backpack, bar, or dumbbells, or **Import from Files** to restore a backup. Updating Reps keeps your existing program and history.
 
 ### Plan your week
 
@@ -70,7 +70,9 @@ Each entry keeps its own targets. You can start with a harder variation and fini
 
 ### Prepare your equipment
 
-Enter the weight of your backpack, the objects you can put inside it, and how many of each you own. For exercises that use a bar, Reps includes its weight in the total.
+Set the empty backpack, bar, and dumbbell handle weights. Record books and plates in separate lists. The backpack can use both lists. Dumbbells use plates.
+
+Choose the equipment on each exercise. Reps balances a pair of dumbbells across four ends, or balances one dumbbell across two ends if you enable **Single Dumbbell**. You can limit how many plates fit per end. Reps shows the weight of one dumbbell and uses the total added weight for progression across equipment.
 
 - Review the exact items needed for a target load.
 - Limit how many objects you want to carry.
@@ -143,6 +145,8 @@ Photos and videos lock when you leave the vault or background the app. **Photo d
 | --- | --- | --- |
 | Training JSON | Workouts, history, skills, schedules, equipment, measurements, and settings | Plain JSON |
 | Full `.repsbackup` | Training data and all private media | Password-encrypted archive |
+
+CSV and training JSON transfers have no fixed file-size cap. Large files still depend on available memory and storage.
 
 Choose **Include Private Vault** with a nonempty vault to create a full backup. Keep the password safe. A lost password cannot be recovered.
 

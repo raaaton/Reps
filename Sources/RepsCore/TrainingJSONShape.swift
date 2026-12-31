@@ -5,7 +5,9 @@ extension TrainingTransfer {
   static func checkJSONShape(_ data: Data) throws {
     let root = try JSONSerialization.jsonObject(with: data)
     let archiveVersion = (root as? [String: Any])?["version"] as? Int
-    let hasMuscleMass = archiveVersion == 16 || archiveVersion == 17 || archiveVersion == 18
+    let hasDumbbells = archiveVersion == 19
+    let hasMuscleMass =
+      archiveVersion == 16 || archiveVersion == 17 || archiveVersion == 18 || hasDumbbells
     let hasAttendance = archiveVersion == 15 || hasMuscleMass
     let hasAssignments = archiveVersion == 14 || hasAttendance
     let hasRIRAndBar = archiveVersion == 13 || hasAssignments
@@ -42,7 +44,9 @@ extension TrainingTransfer {
           "isEnabled",
         ] + (hasVariants ? ["variant"] : [])
           + (hasBodyWeightLoad ? ["bodyWeightPercentage"] : [])
-          + (hasRIRAndBar ? ["barEnabled"] : []) + (archiveVersion == 18 ? ["restOverride"] : []))
+          + (hasRIRAndBar ? ["barEnabled"] : [])
+          + ((archiveVersion == 18 || hasDumbbells) ? ["restOverride"] : [])
+          + (hasDumbbells ? ["dumbbellMode"] : []))
       if let raw = value["variant"], !(raw is NSNull) { try variant(raw) }
     }
     func components(_ raw: Any?) throws {
@@ -77,6 +81,7 @@ extension TrainingTransfer {
         + (hasBackpack ? ["backpackWeightGrams"] : [])
         + (hasAttendance ? ["attendancePlan"] : [])
         + (hasRIRAndBar ? ["barWeightGrams"] : [])
+        + (hasDumbbells ? ["handleWeightGrams", "maximumPlatesPerEnd"] : [])
         + (hasArchives ? ["archivedExercises"] : [])
         + (hasVariants
           ? ["variants", "variantGoals", "identityAliases", "completedExerciseMerges"] : []))
@@ -128,7 +133,9 @@ extension TrainingTransfer {
     }
     for item in try array(c["weightItems"]) {
       _ = try object(
-        item, ["id", "name", "grams", "isEnabled"] + (hasQuantities ? ["quantity"] : []))
+        item,
+        ["id", "name", "grams", "isEnabled"] + (hasQuantities ? ["quantity"] : [])
+          + (hasDumbbells ? ["isPlate"] : []))
     }
     for item in try array(c["goals"]) { try goal(item) }
     let notifications = try object(

@@ -225,9 +225,14 @@ struct WorkoutSummaryList: View {
             if let components = set.components, !components.isEmpty {
               DisclosureGroup {
                 bodyWeightRow(set)
-                ForEach(components) { component in
-                  LabeledContent(
-                    component.displayName, value: "\(WorkoutLabels.weight(component.grams)) kg")
+                let load = AvailableLoad(grams: set.weightGrams, components: components)
+                if load.dumbbellMode != nil {
+                  Text(load.packingList)
+                } else {
+                  ForEach(components) { component in
+                    LabeledContent(
+                      component.displayName, value: "\(WorkoutLabels.weight(component.grams)) kg")
+                  }
                 }
               } label: {
                 LabeledContent("Set \(set.number)", value: WorkoutLabels.performance(set))

@@ -42,6 +42,7 @@ final class MuscleMassTests: XCTestCase, @unchecked Sendable {
     try db.execute("CREATE TABLE exercises(id TEXT PRIMARY KEY)")
     try db.execute("CREATE TABLE workout_exercises(id TEXT PRIMARY KEY)")
     try db.execute("CREATE TABLE exercise_variants(payload TEXT, exercise_id TEXT)")
+    try db.execute("CREATE TABLE weight_items(id TEXT PRIMARY KEY)")
     try db.execute("PRAGMA user_version=26")
     try TrainingSchema.migrate(db)
     XCTAssertEqual(

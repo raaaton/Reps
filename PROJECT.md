@@ -1,5 +1,9 @@
 # Reps — Product Specification
 
+## 31 December 2026 — Adjustable dumbbells
+
+Exercises can use a backpack and/or bar, one dumbbell or two dumbbells. The progression compares total added weight across modes.
+
 ## 30 December 2026 — Exercise settings 1.5.28 (150)
 
 Each exercise owns one repetition range across its repetition progressions.

@@ -162,12 +162,10 @@ struct TrainingTransferView: View {
           }
           defer { try? handle.close() }
           if try handle.read(upToCount: 8) == PortableBackupHeader.prefix { return .encrypted(url) }
-          try handle.seek(toOffset: 0)
-          guard let data = try handle.read(upToCount: TrainingTransfer.maximumBytes + 1),
-            data.count <= TrainingTransfer.maximumBytes
-          else {
+          let data: Data
+          do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch {
             throw TrainingError.invalid(
-              "The file exceeds 10 MB or cannot be read.")
+              "Unable to read this file. Check its availability in Files.")
           }
           return url.pathExtension.lowercased() == "csv"
             ? .csv(try TrainingCSV.decode(data)) : .archive(try TrainingArchive.decode(data))

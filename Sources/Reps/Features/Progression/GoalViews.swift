@@ -9,12 +9,13 @@ struct GoalDescription: View {
         WorkoutLabels.goalTargetDescription(goal)
           + ", "
           + (goal.load.grams == 0
-            ? "Bodyweight" : "\(WorkoutLabels.weight(goal.load.grams)) kilograms added"))
+            ? "Bodyweight" : "\(WorkoutLabels.weight(goal.load.displayedGrams)) kilograms added"))
   }
   private var target: String { WorkoutLabels.goalTarget(goal) }
   private var summary: String {
     target + " · "
-      + (goal.load.grams == 0 ? "Bodyweight" : "+\(WorkoutLabels.weight(goal.load.grams)) kg")
+      + (goal.load.grams == 0
+        ? "Bodyweight" : "+\(WorkoutLabels.weight(goal.load.displayedGrams)) kg")
   }
 }
 

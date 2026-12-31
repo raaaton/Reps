@@ -104,7 +104,7 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
     try await r.saveBackpackWeight(grams: 750)
     let archive = try await r.exportTraining(now: now)
     let decoded = try TrainingArchive.decode(archive.encoded())
-    XCTAssertEqual(decoded.version, 18)
+    XCTAssertEqual(decoded.version, 19)
     let target = try fixtureRepository(path: ":memory:")
     let preview = try await target.previewArchiveImport(decoded, now: now)
     try await target.applyTrainingImport(preview, now: now)
@@ -147,6 +147,6 @@ final class BackpackWeightTests: XCTestCase, @unchecked Sendable {
     let reopened = try fixtureRepository(path: path)
     let after = try await reopened.exportTraining(now: now)
     XCTAssertEqual(after.contents, before.contents)
-    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 29)
+    XCTAssertEqual(try db.query("PRAGMA user_version")[0].integer("user_version"), 30)
   }
 }
