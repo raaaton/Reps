@@ -1,5 +1,9 @@
 # Candidate 1.5.4 (123) — optional encrypted vault backup
 
+## 31 December 2026 — Reps 1.5.30 (152)
+
+See the [Available Loads milestone](exec-plans/2026-12-31-available-loads.md).
+
 ## 31 December 2026 — Reps 1.5.29 (151)
 
 SQLite schema 30, training JSON 19 and CSV 7. Earlier versions remain readable. See the [milestone checks](exec-plans/2026-12-31-dumbbells.md).

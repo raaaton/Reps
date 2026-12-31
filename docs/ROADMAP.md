@@ -1,5 +1,9 @@
 # Reps — jalons natifs
 
+## 31 December 2026 — Available Loads 1.5.30 (152)
+
+Browse backpack, backpack with bar, and dumbbell loads in one screen. Physical interaction remains to be verified.
+
 ## 31 December 2026 — Adjustable dumbbells
 
 Reps 1.5.29 adds adjustable dumbbells and removes the fixed byte limit for CSV and training JSON. Physical interaction remains to be verified.

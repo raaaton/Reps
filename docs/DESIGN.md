@@ -1,5 +1,9 @@
 # Reps — design et interactions
 
+## 31 December 2026 — Available Loads
+
+Use three segments to browse the equipment. At accessibility text sizes, present the same choices in a menu. The dumbbell view shows the weight per dumbbell and expands to show how to place the plates.
+
 ## 31 December 2026 — Adjustable dumbbells
 
 Use a menu-style equipment picker and a conditional switch for a single dumbbell. Separate books and plates in the equipment list. Show weight per dumbbell and put the placement of plates in the load detail. See Apple’s [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers), [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles) and [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) guidance.

@@ -362,55 +362,109 @@ private struct WeightItemEditor: View {
 }
 
 private struct LoadCombinations: View {
+  private enum Equipment: Hashable {
+    case backpack, backpackAndBar, dumbbells
+  }
+
   @EnvironmentObject private var store: TrainingStore
-  @State private var includeBar = false
+  @State private var equipment: Equipment = .backpack
+  @State private var singleDumbbell = false
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     TrainingContent { snapshot in
-      let base = store.availableLoads
-      let loads =
-        includeBar
-        ? snapshot.barWeightGrams.map {
-          WeightInventory.barLoads(from: base, barGrams: $0)
-        } ?? base : base
       List {
-        if snapshot.barWeightGrams != nil {
-          Picker("Equipment", selection: $includeBar) {
-            Text("Without Bar").tag(false)
-            Text("With Bar").tag(true)
-          }.pickerStyle(.segmented).listRowBackground(Color.clear)
+        if textSize.isAccessibilitySize {
+          equipmentPicker.pickerStyle(.menu)
+        } else {
+          equipmentPicker.pickerStyle(.segmented).listRowBackground(Color.clear)
         }
-        Section {
-          ForEach(WeightInventory.spacedLoads(loads)) { load in
-            if load.grams == 0 {
-              Text("Bodyweight · 0 kg")
+
+        if equipment == .dumbbells, snapshot.handleWeightGrams != nil {
+          Toggle("Single Dumbbell", isOn: $singleDumbbell)
+        }
+
+        let choices = loads(in: snapshot)
+        if choices.isEmpty {
+          ContentUnavailableView(
+            equipment == .dumbbells ? "Set Handle Weight" : "Set Bar Weight",
+            systemImage: "dumbbell",
+            description: Text("Enter the weight in Added Weight to see available loads."))
+        } else {
+          Section {
+            ForEach(choices) { load in loadRow(load) }
+          } footer: {
+            if equipment == .dumbbells {
+              if !singleDumbbell { Text("Weight is shown per dumbbell.") }
             } else {
-              DisclosureGroup {
-                ForEach(load.components) { component in
-                  LabeledContent(
-                    component.id == WeightInventory.bag.id ? "Backpack" : component.displayName,
-                    value: "\(WorkoutLabels.weight(component.grams)) kg")
-                }
-              } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                  Text(load.weightTitle).font(.headline)
-                  Text(
-                    load.components.map {
-                      $0.id == WeightInventory.bag.id ? "Backpack" : $0.displayName
-                    }
-                    .joined(separator: " + ")
-                  ).font(.subheadline).foregroundStyle(.secondary)
-                }.padding(.vertical, 4)
-              }
+              Text(
+                "For similar weights, Reps prioritizes fewer objects and spaces choices at least 0.5 kg apart."
+              )
             }
           }
-        } footer: {
-          Text(
-            "For similar weights, Reps prioritizes fewer objects and spaces choices at least 0.5 kg apart."
-          )
         }
       }
     }
     .navigationTitle("Available Loads").navigationBarTitleDisplayMode(.inline)
+  }
+
+  private var equipmentPicker: some View {
+    Picker("Equipment", selection: $equipment) {
+      Text("Backpack").tag(Equipment.backpack)
+      Text("Backpack + Bar").tag(Equipment.backpackAndBar)
+      Text("Dumbbells").tag(Equipment.dumbbells)
+    }
+  }
+
+  private func loads(in snapshot: TrainingSnapshot) -> [AvailableLoad] {
+    switch equipment {
+    case .backpack:
+      return WeightInventory.spacedLoads(store.availableLoads)
+    case .backpackAndBar:
+      guard let grams = snapshot.barWeightGrams else { return [] }
+      return WeightInventory.spacedLoads(
+        WeightInventory.barLoads(from: store.availableLoads, barGrams: grams))
+    case .dumbbells:
+      return DumbbellLoads.calculate(
+        items: snapshot.weightItems, handleGrams: snapshot.handleWeightGrams ?? 0,
+        mode: singleDumbbell ? .single : .pair, maximumPlates: snapshot.maximumPlatesPerEnd)
+    }
+  }
+
+  @ViewBuilder
+  private func loadRow(_ load: AvailableLoad) -> some View {
+    if load.grams == 0 {
+      Text("Bodyweight · 0 kg")
+    } else {
+      DisclosureGroup {
+        if let mode = load.dumbbellMode {
+          if let handle = load.components.first(where: { $0.id == DumbbellLoads.handleID }) {
+            LabeledContent("Handle Weight", value: "\(WorkoutLabels.weight(handle.unitGrams)) kg")
+          }
+          Text(load.packingList).font(.subheadline)
+          if mode == .pair {
+            LabeledContent("Total", value: "\(WorkoutLabels.weight(load.grams)) kg")
+          }
+        } else {
+          ForEach(load.components) { component in
+            LabeledContent(
+              component.id == WeightInventory.bag.id ? "Backpack" : component.displayName,
+              value: "\(WorkoutLabels.weight(component.grams)) kg")
+          }
+        }
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(load.weightTitle).font(.headline)
+          if load.dumbbellMode == nil {
+            Text(
+              load.components.map {
+                $0.id == WeightInventory.bag.id ? "Backpack" : $0.displayName
+              }
+              .joined(separator: " + ")
+            ).font(.subheadline).foregroundStyle(.secondary)
+          }
+        }.padding(.vertical, 4)
+      }
+    }
   }
 }
