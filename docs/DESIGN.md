@@ -1,5 +1,9 @@
 # Reps — design et interactions
 
+## 31 December 2026 — Dumbbell load labels
+
+Use one plate list with “per end” when all ends share the same plates. Show each side for mixed layouts.
+
 ## 31 December 2026 — Available Loads
 
 Use three segments to browse the equipment. At accessibility text sizes, present the same choices in a menu. The dumbbell view shows the weight per dumbbell and expands to show how to place the plates.

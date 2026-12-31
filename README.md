@@ -74,7 +74,7 @@ Set the empty backpack, bar, and dumbbell handle weights. Record books and plate
 
 Choose the equipment on each exercise. Reps balances a pair of dumbbells across four ends, or balances one dumbbell across two ends if you enable **Single Dumbbell**. You can limit how many plates fit per end. Reps shows the weight of one dumbbell and uses the total added weight for progression across equipment.
 
-In **Available Loads**, switch between **Backpack**, **Backpack + Bar**, and **Dumbbells** to browse the combinations for each.
+In **Available Loads**, switch between **Backpack**, **Backpack + Bar**, and **Dumbbells** to browse the combinations for each. Identical plate layouts are listed once with “per end”.
 
 - Review the exact items needed for a target load.
 - Limit how many objects you want to carry.

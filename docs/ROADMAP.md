@@ -1,5 +1,9 @@
 # Reps — jalons natifs
 
+## 31 December 2026 — Dumbbell load labels 1.5.31 (153)
+
+Identical plate layouts are shown once across the app. Physical interaction remains to be verified.
+
 ## 31 December 2026 — Available Loads 1.5.30 (152)
 
 Browse backpack, backpack with bar, and dumbbell loads in one screen. Physical interaction remains to be verified.

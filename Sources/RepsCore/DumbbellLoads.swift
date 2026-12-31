@@ -16,6 +16,18 @@ public enum DumbbellLoads {
     return Int(component.id.dropFirst(platePrefix.count).prefix(while: { $0 != ":" }))
   }
 
+  public static func plateCountsByEnd(for load: AvailableLoad) -> [[Int: Int]] {
+    guard let mode = load.dumbbellMode else { return [] }
+    var ends = Array(repeating: [Int: Int](), count: mode.endCount)
+    for plate in load.components {
+      guard let end = endNumber(for: plate), (1...ends.count).contains(end),
+        plate.quantity > 0, plate.unitGrams > 0
+      else { continue }
+      ends[end - 1][plate.unitGrams, default: 0] += plate.quantity
+    }
+    return ends
+  }
+
   public static func isAvailable(
     _ load: AvailableLoad, items: [WeightItem], handleGrams: Int, mode: DumbbellMode,
     maximumPlates: Int?

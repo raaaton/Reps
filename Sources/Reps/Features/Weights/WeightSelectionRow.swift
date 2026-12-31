@@ -45,17 +45,24 @@ extension AvailableLoad {
 
   var packingList: String {
     if let mode = dumbbellMode {
-      let ends = (1...mode.endCount).compactMap { end -> String? in
-        let plates = components.filter { DumbbellLoads.endNumber(for: $0) == end }
-        guard !plates.isEmpty else { return nil }
-        let side = end.isMultiple(of: 2) ? "Right" : "Left"
-        let label = mode == .pair ? "Dumbbell \((end + 1) / 2), \(side)" : side
-        return "\(label): "
-          + plates.map { "\($0.quantity) × \(WorkoutLabels.weight($0.unitGrams)) kg" }
-          .joined(separator: " + ")
+      let ends = DumbbellLoads.plateCountsByEnd(for: self)
+      guard let first = ends.first, ends.contains(where: { !$0.isEmpty }) else {
+        return mode == .pair ? "Handles only" : "Handle only"
       }
-      return ends.isEmpty
-        ? (mode == .pair ? "Handles only" : "Handle only") : ends.joined(separator: "\n")
+      func describe(_ plates: [Int: Int]) -> String {
+        plates.sorted { $0.key > $1.key }.map { grams, count in
+          let weight = "\(WorkoutLabels.weight(grams)) kg"
+          return count == 1 ? weight : "\(count) × \(weight)"
+        }.joined(separator: " + ")
+      }
+      if ends.allSatisfy({ $0 == first }) {
+        return "\(describe(first)) per end"
+      }
+      return ends.enumerated().map { index, plates in
+        let side = index.isMultiple(of: 2) ? "Left" : "Right"
+        let label = mode == .pair ? "Dumbbell \(index / 2 + 1), \(side)" : side
+        return "\(label): \(plates.isEmpty ? "No plates" : describe(plates))"
+      }.joined(separator: "\n")
     }
     return components.map { component in
       let name = component.id == WeightInventory.bag.id ? "Backpack" : component.displayName

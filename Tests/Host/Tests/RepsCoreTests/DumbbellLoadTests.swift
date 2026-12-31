@@ -34,6 +34,29 @@ final class DumbbellLoadTests: XCTestCase {
     XCTAssertTrue(bag.contains { $0.components.contains { $0.id == "large" } })
   }
 
+  func testPlateLayoutsDistinguishEqualMassFromIdenticalPlates() throws {
+    let pair = DumbbellLoads.calculate(
+      items: plates, handleGrams: 2000, mode: .pair, maximumPlates: nil)
+    XCTAssertEqual(
+      DumbbellLoads.plateCountsByEnd(for: try XCTUnwrap(pair.first)), [[:], [:], [:], [:]])
+    let symmetric = try XCTUnwrap(pair.first { $0.grams == 8000 })
+    XCTAssertEqual(
+      DumbbellLoads.plateCountsByEnd(for: symmetric), Array(repeating: [1000: 1], count: 4))
+    let mixed = DumbbellLoads.plateCountsByEnd(for: try XCTUnwrap(pair.last))
+    XCTAssertEqual(mixed.filter { $0 == [2000: 1] }.count, 2)
+    XCTAssertEqual(mixed.filter { $0 == [1000: 2] }.count, 2)
+
+    let split = AvailableLoad(
+      grams: 7000,
+      components: [
+        .init(id: DumbbellLoads.handleID, name: "Handle", grams: 2000),
+        .init(id: "dumbbell-end-1:a", name: "A", grams: 1250),
+        .init(id: "dumbbell-end-1:b", name: "B", grams: 1250),
+        .init(id: "dumbbell-end-2:a", name: "A", grams: 2500, quantity: 2),
+      ])
+    XCTAssertEqual(DumbbellLoads.plateCountsByEnd(for: split), [[1250: 2], [1250: 2]])
+  }
+
   func testEqualTotalPreservesGoalAcrossEquipment() throws {
     let base = TrainingExercise(
       id: "row", name: "Row", tracking: .repetitions, setCount: 1,
